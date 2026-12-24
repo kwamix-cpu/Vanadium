@@ -1,11 +1,28 @@
+# Gradle
 .gradle/
 build/
 out/
-run/
-*.iml
+!gradle/wrapper/gradle-wrapper.jar
+
+# IntelliJ
 .idea/
-.vscode/
+*.iml
+*.ipr
+*.iws
+
+# Eclipse / VS Code
+.classpath
+.project
+.settings/
 bin/
+.vscode/
+
+# Fabric run folder
+run/
+logs/
+
+# OS
 .DS_Store
-versions/*/build/
-versions/*/.gradle/
+Thumbs.db
+
+__pycache__/

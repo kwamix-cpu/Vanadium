@@ -1,27 +1,38 @@
 {
   "schemaVersion": 1,
-  "id": "vantage",
+  "id": "vantix",
   "version": "${version}",
-  "name": "Vantage Client",
-  "description": "A PvP client for Fabric: custom menus, click GUI and HUD editor.",
-  "authors": [
-    "KwamiX"
-  ],
-  "license": "All-Rights-Reserved",
-  "icon": "assets/vantage/icon.png",
+  "name": "Vantix",
+  "description": "More FPS, and every video setting on one screen. Works by itself and with Vantage.",
+  "authors": ["KwamiX"],
+  "contact": {
+    "homepage": "https://github.com/kwamix-cpu/vantage",
+    "sources": "https://github.com/kwamix-cpu/vantage",
+    "issues": "https://github.com/kwamix-cpu/vantage/issues"
+  },
+  "license": "LicenseRef-All-Rights-Reserved",
+  "icon": "assets/vantix/icon.png",
   "environment": "client",
+  "languageAdapters": {
+    "vantix-start": "vantix.start.Graphics"
+  },
   "entrypoints": {
-    "client": [
-      "com.kwamix.vantage.VantageClient"
-    ]
+    "preLaunch": ["vantix.start.Cards"],
+    "client": ["vantix.Vantix"],
+    "modmenu": ["vantix.compat.modmenu.ModMenuIntegration"]
   },
+  "accessWidener": "vantix.accesswidener",
+  "mixins": ["vantix.mixins.json", "vantix.speed.mixins.json", "vantix.base.mixins.json", "vantix.world.mixins.json"],
   "depends": {
-    "fabricloader": ">=0.16.0",
-    "fabric-api": "*",
-    "minecraft": "${minecraft_dependency}",
-    "java": ">=${java_version}"
+    "fabricloader": ">=${loader_min}",
+    "minecraft": "~${minecraft_version}",
+    "java": ">=${java_version}",
+    "fabric-api": ">=${fabric_min}"
   },
-  "mixins": [
-    "vantage.mixins.json"
-  ]
+  "breaks": {
+    "vantage": "<1.3.14-beta.9"
+  },
+  "suggests": {
+    "modmenu": "*"
+  }
 }
