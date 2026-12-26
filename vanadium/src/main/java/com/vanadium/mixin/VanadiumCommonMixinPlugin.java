@@ -277,15 +277,14 @@ public class VanadiumCommonMixinPlugin implements IMixinConfigPlugin {
 			MixinHealth.recordStoodDown(simple, "requires:" + requiredMod);
 			return false;
 		}
-		if (cfg.modStandDownEnabled) {
-			List<String> owners = yieldRules.get(simple);
-			if (owners != null) {
-				FabricLoader loader = FabricLoader.getInstance();
-				for (String modId : owners) {
-					if (loader.isModLoaded(modId)) {
-						MixinHealth.recordStoodDown(simple, modId);
-						return false;
-					}
+		// Never optional: skipping these rules can stop the game from starting.
+		List<String> owners = yieldRules.get(simple);
+		if (owners != null) {
+			FabricLoader loader = FabricLoader.getInstance();
+			for (String modId : owners) {
+				if (loader.isModLoaded(modId)) {
+					MixinHealth.recordStoodDown(simple, modId);
+					return false;
 				}
 			}
 		}

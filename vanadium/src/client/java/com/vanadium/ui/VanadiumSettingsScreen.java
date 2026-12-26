@@ -2348,8 +2348,7 @@ public final class VanadiumSettingsScreen extends Screen implements SettingRow.H
 			"engineLightmapCaching", "engineDebugHudCache", "engineSoundListenerThrottle",
 			"engineIdleShortCircuits", "guiHudRefreshPacing", "loadingParallelStartup",
 			"engineParallelChunkLoading", "engineSkipUnchangedChunkSaves",
-			"engineWorkerPriorityIsolation", "networkFlushConsolidation", "networkFastVarInt",
-			"modStandDownEnabled");
+			"engineWorkerPriorityIsolation", "networkFlushConsolidation", "networkFastVarInt");
 		private static final Field[] FIELDS = resolve();
 		private static VanadiumConfig startupConfig;
 

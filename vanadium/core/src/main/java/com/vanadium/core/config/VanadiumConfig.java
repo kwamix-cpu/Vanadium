@@ -200,7 +200,6 @@ public final class VanadiumConfig {
 	public boolean diagnosticsHudGraph = true;
 	public DiagnosticsHudCorner diagnosticsHudCorner = DiagnosticsHudCorner.TOP_LEFT;
 	public DiagnosticsHudScale diagnosticsHudScale = DiagnosticsHudScale.AUTO;
-	public boolean modStandDownEnabled = true;
 	/** The one-time hint about smoother Java arguments has been shown. */
 	public boolean javaSettingsHintShown = false;
 	/** The automatic setup used last, a {@code SetupRules.Goal}, and how many steps lighter it became. */

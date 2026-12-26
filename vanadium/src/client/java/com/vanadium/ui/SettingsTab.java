@@ -378,7 +378,6 @@ enum SettingsTab {
 
 	private static void engine(List<SettingRow> r, VanadiumConfig c) {
 		r.add(new SettingRow.Header("vanadium.section.compat"));
-		toggles(r, c, "modStandDownEnabled");
 		r.add(new SettingRow.Action("jumpHealth", host -> host.jump(DIAGNOSTICS, "vanadium.section.health")));
 		if (JavaSettingsHint.available()) {
 			r.add(new SettingRow.Header("vanadium.section.java"));
@@ -644,7 +643,6 @@ enum SettingsTab {
 				report.add(new SettingRow.Note(Component.translatable("vanadium.health.skipped", entry.getKey(), entry.getValue()))));
 			h.details(report);
 		}));
-		r.add(new SettingRow.Action("jumpCompat", host -> host.jump(ENGINE, "modStandDownEnabled")));
 		if (JavaSettingsHint.available()) r.add(new SettingRow.Action("javaAdvice", JavaSettingsHint::review));
 	}
 
