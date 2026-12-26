@@ -6,6 +6,7 @@ import com.vanadium.core.config.VanadiumConfig;
 import com.vanadium.core.tuning.PcProfile;
 import com.vanadium.core.tuning.SetupRules;
 import com.vanadium.core.tuning.SetupRules.Goal;
+import com.vanadium.visuals.SpeedTest;
 import com.vanadium.visuals.VisualsDiagnostics;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
@@ -73,6 +74,10 @@ final class SetupTool {
 				}
 			}).describedBy(() -> describe(goal)).reviewWith(goal == Goal.REPAIR ? null : host -> review(host, goal)));
 		}
+		rows.add(new SettingRow.Action("speedTest", (row, host) -> {
+			Component problem = SpeedTest.start();
+			row.flash(problem == null ? Component.translatable("vanadium.speedTest.armed") : problem, 6000L);
+		}));
 		rows.add(new SettingRow.Note(Component.translatable("vanadium.note.shortcuts")));
 		rows.add(SettingRow.Header.advanced("vanadium.section.review"));
 		rows.add(new SettingRow.Note(Component.translatable("vanadium.note.setup")));

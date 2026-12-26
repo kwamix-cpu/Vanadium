@@ -134,7 +134,11 @@ public final class SetupRules {
 		r.put("drawDistanceLimits", one(true));
 		r.put("maxParticlesPerSheet", range(512, 4096));
 		r.put("guiGlintFps", range(10, 20));
-		r.put("visualAnisotropicLevel", range(0, slow ? 0 : 2));
+		// Every pixel of the world pays for these.
+		r.put("visualAnisotropicLevel", range(0, 0));
+		r.put("visualSmoothFog", one(false));
+		r.put("visualGradientDithering", one(false));
+		r.put("visualAtmosphericHorizon", one(false));
 		r.put("visualDynamicLights", one(false));
 		r.put("visualHeldWorldLight", one(false));
 		r.put("visualSmoothChunkFade", one(false));

@@ -18,6 +18,7 @@ import com.vanadium.render.gui.GuiFeatures;
 import com.vanadium.render.pacing.CaptureOptimizationService;
 import com.vanadium.visuals.TerrainFilterPreview;
 import com.vanadium.visuals.VisualsDiagnostics;
+import com.vanadium.visuals.SpeedTest;
 import com.vanadium.visuals.VisualsRuntime;
 import com.google.common.collect.ImmutableList;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -440,8 +441,14 @@ public final class VanadiumSettingsScreen extends Screen implements SettingRow.H
 	private int contentTop;
 	private int contentBottom;
 
+	/** Before the settings are read: the test turns some of them off for a moment. */
+	private static Minecraft endSpeedTest() {
+		SpeedTest.cancel();
+		return Minecraft.getInstance();
+	}
+
 	public VanadiumSettingsScreen(Screen parent) {
-		super(Minecraft.getInstance(), VideoFont.create(Minecraft.getInstance().font), Component.translatable("vanadium.settings.title"));
+		super(endSpeedTest(), VideoFont.create(Minecraft.getInstance().font), Component.translatable("vanadium.settings.title"));
 		this.parent = parent;
 		RestartGate.capture(cfg);
 		if (appliedShaders == null) {
