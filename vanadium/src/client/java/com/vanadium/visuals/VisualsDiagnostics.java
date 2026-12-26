@@ -13,6 +13,7 @@ import com.vanadium.core.diagnostics.StutterRecorder;
 import com.vanadium.core.pacing.FrameRateLimitPolicy;
 import com.vanadium.platform.RenderPlatform;
 import com.vanadium.render.culling.VanadiumVisibilityService;
+import com.vanadium.render.pacing.NativeFrameLimit;
 import com.vanadium.render.pacing.VanadiumPacerRuntime;
 import net.minecraft.client.Minecraft;
 import net.minecraft.locale.Language;
@@ -400,7 +401,8 @@ public final class VisualsDiagnostics {
 			? mc.getFramerateLimitTracker().getFramerateLimit()
 			: mc.options.framerateLimit().get();
 		int capFps = Math.max(0, FrameRateLimitPolicy.resolveEffectiveLimit(
-			nativeLimit, mc.options.framerateLimit().get(), VisualsRuntime.cfg().extendedFpsLimit));
+			nativeLimit, mc.options.framerateLimit().get(), VisualsRuntime.cfg().extendedFpsLimit,
+			NativeFrameLimit.cutoff(mc.options)));
 		int refreshHz = vsync ? VanadiumPacerRuntime.cachedRefreshRate(mc) : 0;
 		return FrameBudget.targetFps(capFps, vsync, refreshHz);
 	}

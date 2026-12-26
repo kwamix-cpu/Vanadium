@@ -512,7 +512,7 @@ public final class VanadiumPacerRuntime {
 			if (VsyncEffectivenessMonitor.capsToRefresh(vsync, fifoLatestReady, effectiveVsync, fallbackTarget)) {
 				fallbackTarget = refresh;
 			}
-			if (nativeLimit >= FrameRateLimitPolicy.VANILLA_UNLIMITED_CUTOFF
+			if (nativeLimit >= NativeFrameLimit.cutoff(mc.options)
 				&& fallbackTarget > 0
 				&& (!effectiveVsync || fallbackTarget < refresh)) {
 				vanillaExtendedFallbackTarget = fallbackTarget;
@@ -544,7 +544,7 @@ public final class VanadiumPacerRuntime {
 			PACER.paceFrameHead(0, false, spinTailMicros, captureActive);
 			BUDGET.clearCadence();
 			int effectiveBudgetFps = target > 0 ? Math.min(target, refresh) : refresh;
-			boolean softwareSubRefresh = nativeLimit >= FrameRateLimitPolicy.VANILLA_UNLIMITED_CUTOFF && target > 0 && target < refresh;
+			boolean softwareSubRefresh = nativeLimit >= NativeFrameLimit.cutoff(mc.options) && target > 0 && target < refresh;
 			if (softwareSubRefresh) {
 				postSwapTargetWithoutNativeLimiter = target;
 				lastFrameSoftwarePaced = true;
@@ -626,7 +626,7 @@ public final class VanadiumPacerRuntime {
 			lastFrameSoftwarePaced = true;
 		} else {
 			PACER.paceFrameHead(0, false, spinTailMicros, captureActive);
-			if (nativeLimit >= FrameRateLimitPolicy.VANILLA_UNLIMITED_CUTOFF && target > 0) {
+			if (nativeLimit >= NativeFrameLimit.cutoff(mc.options) && target > 0) {
 				postSwapTargetWithoutNativeLimiter = target;
 				lastFrameSoftwarePaced = true;
 			}
@@ -1022,11 +1022,11 @@ public final class VanadiumPacerRuntime {
 	}
 
 	private static int resolveUserLimit(Minecraft mc, int nativeFps, VanadiumConfig cfg) {
-		int saved = cfg.extendedFpsLimit;
-		if (saved > 0 && nativeFps < FrameRateLimitPolicy.VANILLA_UNLIMITED_CUTOFF && mc != null && mc.options != null) {
-			return FrameRateLimitPolicy.resolveEffectiveLimit(nativeFps, mc.options.framerateLimit().get(), saved);
+		if (mc == null || mc.options == null) {
+			return FrameRateLimitPolicy.resolveEffectiveLimit(nativeFps, cfg.extendedFpsLimit);
 		}
-		return FrameRateLimitPolicy.resolveEffectiveLimit(nativeFps, saved);
+		return FrameRateLimitPolicy.resolveEffectiveLimit(nativeFps, mc.options.framerateLimit().get(),
+			cfg.extendedFpsLimit, NativeFrameLimit.cutoff(mc.options));
 	}
 
 	private static int resolveTargetFps(int nativeFps, int activeUserLimit, boolean managedAurora) {

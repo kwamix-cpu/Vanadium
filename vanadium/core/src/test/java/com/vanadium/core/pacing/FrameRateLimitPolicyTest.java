@@ -113,4 +113,18 @@ final class FrameRateLimitPolicyTest {
 		assertEquals(0, FrameRateLimitPolicy.sanitizeExtended(250));
 		assertEquals(1000, FrameRateLimitPolicy.sanitizeExtended(2500));
 	}
+
+	@Test
+	void unlimitedFollowsARaisedNativeCutoff() {
+		assertEquals(1500, FrameRateLimitPolicy.nativeSetting(0, 1500));
+		assertEquals(1500, FrameRateLimitPolicy.nativeSetting(400, 1500));
+		assertEquals(240, FrameRateLimitPolicy.nativeSetting(240, 1500));
+		assertEquals(260, FrameRateLimitPolicy.nativeSetting(0, 260));
+		assertEquals(0, FrameRateLimitPolicy.resolveEffectiveLimit(1500, 1500, 0, 1500));
+		assertEquals(400, FrameRateLimitPolicy.resolveEffectiveLimit(1500, 1500, 400, 1500));
+		assertEquals(30, FrameRateLimitPolicy.resolveEffectiveLimit(30, 1500, 400, 1500));
+		// There, 260 and 500 are caps like any other, and beat a stale saved one.
+		assertEquals(260, FrameRateLimitPolicy.resolveEffectiveLimit(260, 260, 0, 1500));
+		assertEquals(500, FrameRateLimitPolicy.resolveEffectiveLimit(500, 500, 400, 1500));
+	}
 }
