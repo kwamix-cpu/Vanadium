@@ -56,7 +56,6 @@ abstract class ModelPartFastChildrenMixin {
             || loader.isModLoaded("iris")
             || loader.isModLoaded("oculus")
             || loader.isModLoaded("vulkanmod")
-            || loader.isModLoaded("immediatelyfast")
             || loader.isModLoaded("entity_model_features")
             || loader.isModLoaded("entity_texture_features")
             || loader.isModLoaded("optifabric")

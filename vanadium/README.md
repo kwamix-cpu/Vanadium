@@ -15,6 +15,8 @@ Vanadium starts from Ephemera, which already does most of the above. These parts
 - **Direct chunk builder.** Ordinary blocks are written straight into the chunk mesh, using models flattened once and one light lookup per block. With Fabric API installed, Ephemera still sent every block through Fabric's general renderer. Blocks that other mods customise keep the normal path.
 - **Hold my FPS.** While the game runs slower than your target (60 by default), distant mobs, dropped items, chests, sign text and particles are hidden sooner, in three stages. Detail returns when there is room. A stage that does not make frames faster is undone. Players and name tags are never hidden. It is under **Culling**.
 - **GPU-drawn mobs on Mesa.** The shader behind them did not compile on Mesa, the usual Linux graphics driver, so mobs silently fell back to the slow path.
+- **Cheaper mobs beside Polydium and ImmediatelyFast.** Held and dropped items keep Vanadium's fast writer next to both mods, and mobs no longer go through a check meant for paintings and item frames.
+- **Small engine speed-ups.** Mobs looking for a target compare distance before the costly line-of-sight test. Particles and client effects use a faster random generator, while the server and world generation keep vanilla's sequence. Composters reuse their slot lists, item data uses lighter maps, and equal names in identifiers share memory.
 - **Smooth-lighting strength works with Fabric API.** Fabric's renderer used to skip that setting for blocks.
 
 ## Measured
@@ -43,6 +45,7 @@ LGPL-3.0. The parts that come from Ephemera remain available under its MIT licen
 
 - **Ephemera** by Kalib (MIT): the code base Vanadium is built on.
 - **Embeddium** (LGPL-3.0), and through it Sodium 0.5 by JellySquid and the CaffeineMC team: the light cache design behind the chunk builder, rewritten for 26.2.
+- **GPUBooster** by Mr.Toad and **Palladium** (both GPL-3.0): ideas behind the small engine speed-ups. The code here was written for Vanadium and none of theirs is included.
 - **Sodium** today and **Polydium** use a licence that rules out reuse in a competing mod (PolyForm Shield), so none of their code is here.
 
 The full texts and notices are in `src/main/resources/licenses` and ship inside the jar.

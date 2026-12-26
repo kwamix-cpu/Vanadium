@@ -26,7 +26,8 @@ class GuiItemMixinCompatibilityTest {
 		cfg.backendGlDispatchCache = false;
 		cfg.backendVulkanDispatchCache = false;
 		for (String name : new String[] {"BlitRenderStateFastWriteMixin", "ColoredRectangleRenderStateFastWriteMixin"}) {
-			assertEquals(plugin.yieldRules.get("BufferBuilderFastWriteMixin"), plugin.yieldRules.get(name), name);
+			// They write through the buffer writer, so they must stand down at least wherever it does.
+			assertTrue(plugin.yieldRules.get(name).containsAll(plugin.yieldRules.get("BufferBuilderFastWriteMixin")), name);
 			assertFalse(plugin.isConfigEnabled(name, cfg), name);
 		}
 	}

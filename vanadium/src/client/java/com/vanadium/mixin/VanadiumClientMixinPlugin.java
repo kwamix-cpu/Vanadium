@@ -108,13 +108,13 @@ public final class VanadiumClientMixinPlugin extends VanadiumCommonMixinPlugin {
 		registerYield("FrontendRenderPipelineMixin", "sodium", "vulkanmod");
 		registerYield("DynamicGpuDataFastMixin", "vulkanmod");
 		registerYield("DynamicGpuDataStorageMappedFastMixin", "vulkanmod");
-		registerYield("PreparedRenderTypeDrawFastMixin", "vulkanmod", "immediatelyfast");
-		registerYield("RenderTypeFeatureRendererPoolMixin", "vulkanmod", "immediatelyfast");
-		registerYield("RenderTypeFeatureRendererPrepareIterMixin", "vulkanmod", "immediatelyfast");
+		registerYield("PreparedRenderTypeDrawFastMixin", "vulkanmod");
+		registerYield("RenderTypeFeatureRendererPoolMixin", "vulkanmod");
+		registerYield("RenderTypeFeatureRendererPrepareIterMixin", "vulkanmod");
 		registerYield("RenderTypePrepareFastMixin", "vulkanmod");
-		registerYield("SimpleFeatureRenderPhaseSortFastMixin", "vulkanmod", "immediatelyfast");
-		registerYield("SimpleFeatureRenderPhaseSubmitsFastMixin", "vulkanmod", "immediatelyfast");
-		registerYield("SubmitNodeStorageFastMixin", "vulkanmod", "immediatelyfast");
+		registerYield("SimpleFeatureRenderPhaseSortFastMixin", "vulkanmod");
+		registerYield("SimpleFeatureRenderPhaseSubmitsFastMixin", "vulkanmod");
+		registerYield("SubmitNodeStorageFastMixin", "vulkanmod");
 		registerYield("ByteBufferBuilderResultPoolMixin", "vulkanmod");
 		registerYield("BufferBuilderDirectFinishMixin", "vulkanmod");
 		registerYield("FrameGraphPassPoolMixin", "vulkanmod");
@@ -138,8 +138,8 @@ public final class VanadiumClientMixinPlugin extends VanadiumCommonMixinPlugin {
 		registerYield("StagedVertexBufferBuilderPoolMixin", "vulkanmod");
 		registerYield("StagedVertexBufferSortFastMixin", "vulkanmod");
 		registerYield("FrameGraphResourcesMixin", "vulkanmod");
-		registerYield("FeatureRendererMapFastMixin", "vulkanmod", "immediatelyfast");
-		registerYield("FeatureRenderDispatcherPrepareFastMixin", "vulkanmod", "immediatelyfast");
+		registerYield("FeatureRendererMapFastMixin", "vulkanmod");
+		registerYield("FeatureRenderDispatcherPrepareFastMixin", "vulkanmod");
 		registerYield("RenderTypeScissorFastMixin", "vulkanmod", "immediatelyfast");
 		registerYield("CommandEncoderRenderPassFastMixin", "vulkanmod");
 		registerYield("InternalRenderPassMixin", "vulkanmod");
@@ -180,15 +180,27 @@ public final class VanadiumClientMixinPlugin extends VanadiumCommonMixinPlugin {
 			registerYield(m, "vulkanmod");
 		}
 		// Plain accessors of model parts and particles stay applied: the terrain mesher and particle culling read through them.
+		// The item and block model writers only write whole quads into vanilla's own buffers, which
+		// ImmediatelyFast and Polydium leave alone, so held and dropped items stay fast beside them.
+		// ImmediatelyFast only lets mob draws be reordered; it does not replace how mobs are drawn.
 		for (String m : new String[] {
 			"BufferBuilderAccess", "ByteBufferBuilderAccess", "BufferBuilderFastWriteMixin",
-			"BlitRenderStateFastWriteMixin", "ColoredRectangleRenderStateFastWriteMixin",
-			"ItemFeatureRendererFastMixin", "ItemStackRenderStateLazyLayersMixin", "ModelPartCubeFastWriteMixin", "PoseStackPoseAccess",
-			"QuadParticleFastWriteMixin", "SheetedDecalFastWriteMixin", "SpriteCoordinateExpanderFastWriteMixin",
-			"BakedSheetGlyphAccess", "GlyphEffectAccess",
+			"ItemFeatureRendererFastMixin", "PoseStackPoseAccess", "SheetedDecalFastWriteMixin",
+			"SpriteCoordinateExpanderFastWriteMixin",
 			"BlockModelFeatureRendererFastMixin", "BlockModelRenderStatePlainMixin", "BlockStateModelWrapperPlainMixin",
-			"VertexRunBufferMixin", "VertexRunGlyphMixin", "VertexRunPairMixin", "VertexRunQuadMixin",
-			"VertexRunSpriteMixin", "ItemQuadMixin", "ItemQuadRunMixin"
+			"VertexRunBufferMixin", "VertexRunPairMixin", "VertexRunQuadMixin", "VertexRunSpriteMixin",
+			"ItemQuadMixin", "ItemQuadRunMixin"
+		}) {
+			registerYield(m, "sodium", "iris", "oculus", "vulkanmod");
+		}
+		for (String m : new String[] {
+			"ItemStackRenderStateLazyLayersMixin", "ModelPartCubeFastWriteMixin", "QuadParticleFastWriteMixin"
+		}) {
+			registerYield(m, "sodium", "iris", "oculus", "vulkanmod", "polydium");
+		}
+		// ImmediatelyFast draws the interface and text its own way.
+		for (String m : new String[] {
+			"BlitRenderStateFastWriteMixin", "ColoredRectangleRenderStateFastWriteMixin", "BakedSheetGlyphAccess", "GlyphEffectAccess", "VertexRunGlyphMixin"
 		}) {
 			registerYield(m, "sodium", "iris", "oculus", "vulkanmod", "immediatelyfast", "polydium");
 		}
@@ -238,15 +250,15 @@ public final class VanadiumClientMixinPlugin extends VanadiumCommonMixinPlugin {
 		registerYield("CloudFaceCullingMixin", "moreculling");
 		registerYield("ModelFeatureRendererScopeMixin",
 			"entity_model_features", "entity_texture_features", "optifabric", "polytone",
-			"sodium", "iris", "oculus", "vulkanmod", "immediatelyfast");
+			"sodium", "iris", "oculus", "vulkanmod");
 		registerYield("ModelFeatureRendererSpriteExpanderMixin",
 			"entity_model_features", "entity_texture_features", "optifabric", "polytone",
-			"sodium", "iris", "oculus", "vulkanmod", "immediatelyfast");
+			"sodium", "iris", "oculus", "vulkanmod");
 		// GPU-instanced models: scan, capture and draw hooks stand down together.
 		for (String m : new String[] {"PreparedFrameAccessor", "FeatureRenderDispatcherInstancingMixin",
 				"ModelFeatureRendererInstancingMixin", "RenderTypeFeatureRendererInstancingMixin", "FeatureRenderDispatcherModelsMixin"}) {
 			registerYield(m, "entity_model_features", "entity_texture_features", "optifabric", "polytone",
-				"sodium", "iris", "oculus", "vulkanmod", "immediatelyfast");
+				"sodium", "iris", "oculus", "vulkanmod");
 		}
 		registerYield("QuadParticleFeatureRendererGpuMixin", "particle_core", "badoptimizations", "iris", "oculus", "vulkanmod");
 		registerYield("ParticleOcclusionCacheMixin", "particle_core", "badoptimizations");
@@ -374,7 +386,7 @@ public final class VanadiumClientMixinPlugin extends VanadiumCommonMixinPlugin {
 		alsoYield("polydium",
 			"StagedVertexBufferPoolMixin", "StagedVertexBufferDrawMixin", "StagedVertexBufferDrawPoolMixin", "StagedVertexBufferDrawVersionedMixin",
 			"StagedVertexBufferEndDrawMixin", "StagedVertexBufferUploadMixin", "StagedVertexBufferBuilderPoolMixin", "StagedVertexBufferSortFastMixin",
-			"StagedVertexBufferRetainMixin", "StagedVertexBufferPoolEndFrameMixin", "BufferBuilderDirectFinishMixin", "BufferBuilderFastWriteMixin",
+			"StagedVertexBufferRetainMixin", "StagedVertexBufferPoolEndFrameMixin", "BufferBuilderDirectFinishMixin",
 			"ByteBufferBuilderResultMixin", "ByteBufferBuilderResultPoolMixin", "CountedUniformStorageMixin", "GlobalSettingsUniformMixin",
 			"CommandEncoderRenderPassFastMixin", "InternalRenderPassMixin", "RenderPassDescriptorFastMixin", "SimpleFeatureRenderPhaseSortFastMixin",
 			"SimpleFeatureRenderPhaseSubmitsFastMixin", "SubmitNodeStorageFastMixin", "SubmitNodeCollectionPoolMixin", "FeatureRendererMapFastMixin",
@@ -386,7 +398,7 @@ public final class VanadiumClientMixinPlugin extends VanadiumCommonMixinPlugin {
 		alsoYield("polydium",
 			"ModelResetPoseFastMixin", "ModelPartFastChildrenMixin", "ModelPartTransformScratchMixin", "ModelPartKeptModelMixin",
 			"ModelPartCubeFastWriteMixin", "ModelFeatureRendererScopeMixin", "ModelFeatureRendererSpriteExpanderMixin", "PreparedFrameAccessor",
-			"FeatureRenderDispatcherInstancingMixin", "ModelFeatureRendererInstancingMixin", "RenderTypeFeatureRendererInstancingMixin",
+			"FeatureRenderDispatcherInstancingMixin", "ModelFeatureRendererInstancingMixin", "RenderTypeFeatureRendererInstancingMixin", "FeatureRenderDispatcherModelsMixin",
 			"EntityRendererCacheMixin", "EntityRendererFrustumFastMixin", "EntityRendererStatePoolMixin",
 			"EntityRenderStateShadowPoolMixin", "LevelRendererShadowPoolMixin", "LevelRenderStateShadowPoolMixin", "BlockEntityRenderStateResetMixin",
 			"BlockEntityRendererCacheMixin", "BlockEntityRenderDispatcherPoolMixin", "FrustumFastMixin", "CameraCullFrustumReuseMixin",
@@ -513,7 +525,7 @@ public final class VanadiumClientMixinPlugin extends VanadiumCommonMixinPlugin {
 			case "ClientChunkCacheFastMixin", "ClientChunkCacheStorageMixin", "ClientLevelAnimateTickFastMixin", "ClientLevelTickFastMixin" -> cfg.engineFastChunkLookup;
 			case "ClientLevelEntityTickMixin" -> IS_MC_26_2 && cfg.engineFastChunkLookup && cfg.engineFastEntityLookup;
 			case "ParticleMoveFastMixin", "ParticleNoCollideMoveMixin", "LocalPlayerClearanceMixin" -> cfg.engineFastCollisions;
-			case "MobClientTickFastMixin", "BubbleColumnSoundMixin" -> cfg.engineIdleShortCircuits;
+			case "MobClientTickFastMixin", "BubbleColumnSoundMixin", "ClientLevelGaussianMixin", "ParticleEngineGaussianMixin" -> cfg.engineIdleShortCircuits;
 			case "QuadCollectionDedupMixin" -> cfg.memoryDeduplicateModels;
 			case "ByteBufferBuilderShrinkMixin" -> cfg.memoryTrimNativeBuffers;
 			// Always on: releases previous-world references even when the full sweep is disabled.
