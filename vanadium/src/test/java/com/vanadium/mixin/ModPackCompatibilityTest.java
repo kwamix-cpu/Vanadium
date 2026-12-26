@@ -74,12 +74,13 @@ class ModPackCompatibilityTest {
 		}
 	}
 
-	/** Held items are most of the cost of a crowd of mobs, and neither mod replaces how they are written. */
+	/** Held items and name tags cost a lot in a crowd of mobs, and neither mod replaces how they are written. */
 	@Test
 	void itemWritersKeepRunningBesideOtherMods() {
 		var plugin = plugin();
 		for (String name : new String[] {"ItemFeatureRendererFastMixin", "BufferBuilderFastWriteMixin", "BufferBuilderAccess",
-				"ByteBufferBuilderAccess", "PoseStackPoseAccess", "BlockModelFeatureRendererFastMixin"}) {
+				"ByteBufferBuilderAccess", "PoseStackPoseAccess", "BlockModelFeatureRendererFastMixin",
+				"BakedSheetGlyphAccess", "BakedSheetGlyphFastWriteMixin", "GlyphEffectAccess"}) {
 			assertFalse(yields(plugin, name, "polydium"), name);
 			assertFalse(yields(plugin, name, "immediatelyfast"), name);
 			assertTrue(yields(plugin, name, "sodium"), name);
