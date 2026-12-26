@@ -3,6 +3,7 @@ package com.vanadium.ui;
 import com.vanadium.VanadiumCommon;
 import com.vanadium.core.config.VanadiumConfig;
 import com.vanadium.core.pacing.FrameRateLimitPolicy;
+import com.vanadium.render.pacing.NativeFrameLimit;
 import net.minecraft.client.Options;
 import net.minecraft.network.chat.Component;
 
@@ -79,17 +80,17 @@ final class FrameRateLimitBinding extends Binding<Integer> {
 
 	@Override
 	Integer get() {
-		return limit(options.framerateLimit().get(), VanadiumCommon.config());
+		return limit(options.framerateLimit().get(), VanadiumCommon.config(), NativeFrameLimit.cutoff(options));
 	}
 
 	@Override
 	Integer valueIn(VanadiumSettingsScreen.UndoState state) {
-		return limit(state.valueOf(options.framerateLimit()), state.cfg());
+		return limit(state.valueOf(options.framerateLimit()), state.cfg(), NativeFrameLimit.cutoff(options));
 	}
 
-	/** Vanilla holds the cap up to its own unlimited stop; Vanadium's field takes over above it. */
-	private static int limit(int vanilla, VanadiumConfig cfg) {
-		return vanilla < FrameRateLimitPolicy.VANILLA_UNLIMITED_CUTOFF ? vanilla
+	/** The game holds the cap up to its own unlimited stop; Vanadium's field takes over above it. */
+	private static int limit(int vanilla, VanadiumConfig cfg, int cutoff) {
+		return vanilla < cutoff ? vanilla
 			: FrameRateLimitPolicy.sanitizeExtended(cfg.extendedFpsLimit);
 	}
 
@@ -98,7 +99,7 @@ final class FrameRateLimitBinding extends Binding<Integer> {
 		int target = value == null ? FrameRateLimitPolicy.UNLIMITED : value;
 		VanadiumConfig cfg = VanadiumCommon.config();
 		cfg.extendedFpsLimit = FrameRateLimitPolicy.sanitizeExtended(target);
-		options.framerateLimit().set(FrameRateLimitPolicy.vanillaSetting(target));
+		options.framerateLimit().set(FrameRateLimitPolicy.nativeSetting(target, NativeFrameLimit.cutoff(options)));
 	}
 
 	@Override

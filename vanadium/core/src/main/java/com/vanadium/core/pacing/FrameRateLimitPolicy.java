@@ -14,6 +14,8 @@ package com.vanadium.core.pacing;
  * <p>Vanilla {@code options.txt} stores {@code maxFps} in {@code [10, 260]} where {@code 260} is
  * Unlimited. Minecraft rounds its setting down to a multiple of ten. Other caps live in
  * {@code VanadiumConfig.extendedFpsLimit} while keeping vanilla's option at {@code 260}.
+ * Another mod can raise the value that counts as Unlimited, as Polydium does with 1500. Then 260 is
+ * a real cap, so callers pass the game's current cutoff.
  * Any stricter vanilla/AFK/minimized throttle automatically wins.
  */
 public final class FrameRateLimitPolicy {
@@ -69,6 +71,12 @@ public final class FrameRateLimitPolicy {
 			? fps : VANILLA_UNLIMITED_CUTOFF;
 	}
 
+	/** The value to store in Minecraft's option when {@code cutoff} is the one it treats as Unlimited. */
+	public static int nativeSetting(int fps, int cutoff) {
+		int setting = vanillaSetting(fps);
+		return setting == VANILLA_UNLIMITED_CUTOFF ? cutoff : setting;
+	}
+
 	/** Only store a separate limit if Minecraft cannot represent it. */
 	public static int sanitizeExtended(int raw) {
 		return raw < MIN_FPS || vanillaSetting(raw) != VANILLA_UNLIMITED_CUTOFF
@@ -92,7 +100,14 @@ public final class FrameRateLimitPolicy {
 	/** A native cap chosen on another options screen supersedes any saved precise limit.
 	 * Temporary tracker throttles, such as the AFK cap, can only lower the active limit. */
 	public static int resolveEffectiveLimit(int tracker, int vanillaOption, int savedLimit) {
-		return resolveEffectiveLimit(tracker, vanillaOption < VANILLA_UNLIMITED_CUTOFF ? 0 : savedLimit);
+		return resolveEffectiveLimit(tracker, vanillaOption, savedLimit, VANILLA_UNLIMITED_CUTOFF);
+	}
+
+	/** The same, for a game where {@code cutoff} rather than 260 means Unlimited. */
+	public static int resolveEffectiveLimit(int tracker, int nativeOption, int savedLimit, int cutoff) {
+		int saved = nativeOption < cutoff ? UNLIMITED : sanitizeExtended(savedLimit);
+		if (tracker <= 0 || tracker >= cutoff) return saved;
+		return saved > 0 ? Math.min(tracker, saved) : tracker;
 	}
 
 	/** Maps any finite FPS or {@link #UNLIMITED} (0) to the nearest ordered stop index. */
