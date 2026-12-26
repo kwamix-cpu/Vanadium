@@ -191,7 +191,8 @@ public final class BlockStateCullingManager {
     }
     public static boolean decorationHidden(Entity entity) {
         VanadiumConfig cfg = VanadiumCommon.config();
-        if (!cfg.blockStateCulling || EntityOcclusionManager.excluded(entity)) return false;
+        if (!cfg.blockStateCulling) return false;
+        // Every entity in view comes through here, so mobs must leave before any costlier check.
         Direction facing;
         if (entity instanceof ItemFrame frame && cfg.itemFrameCulling) facing = frame.getDirection();
         else if (entity instanceof Painting painting && cfg.paintingBackfaceCulling) facing = painting.getDirection();
@@ -201,7 +202,7 @@ public final class BlockStateCullingManager {
         double dot = (camera.position().x - entity.getX()) * facing.getStepX()
                 + (camera.position().y - entity.getY()) * facing.getStepY()
                 + (camera.position().z - entity.getZ()) * facing.getStepZ();
-        if (dot >= -.25) return false;
+        if (dot >= -.25 || EntityOcclusionManager.excluded(entity)) return false;
         AABB box = entity.getBoundingBox();
         return EntityOcclusionManager.boxOccluded(box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ);
     }

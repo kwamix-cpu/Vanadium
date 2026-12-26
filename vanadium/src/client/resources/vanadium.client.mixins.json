@@ -75,6 +75,8 @@
     "engine.BubbleColumnSoundMixin",
     "engine.ByteBufferBuilderShrinkMixin",
     "engine.ClientChunkCacheFastMixin",
+    "engine.ClientLevelGaussianMixin",
+    "engine.ParticleEngineGaussianMixin",
     "engine.ClientChunkCacheStorageMixin",
     "engine.ClientLevelAnimateTickFastMixin",
     "engine.ClientLevelTickFastMixin",

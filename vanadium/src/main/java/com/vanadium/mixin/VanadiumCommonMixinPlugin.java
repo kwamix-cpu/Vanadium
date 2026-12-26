@@ -70,6 +70,7 @@ public class VanadiumCommonMixinPlugin implements IMixinConfigPlugin {
 	protected boolean isConfigEnabled(String simpleName, VanadiumConfig cfg) {
 		return switch (simpleName) {
 			case "BlockStateCacheMixin", "BlockStateMixin", "StateHolderMixin", "BlocksInterningTrimMixin" -> cfg.memoryCompactBlockStates || cfg.memoryDeduplicateShapes;
+			case "CompoundTagMapMixin", "IdentifierStringsMixin" -> cfg.memoryDeduplicateModels;
 			case "BlockShapeMixin", "ArrayVoxelShapeMixin", "VoxelShapeHashMixin" -> cfg.memoryDeduplicateShapes;
 			case "ChunkModuloMixin", "LevelChunkIndexMixin", "LevelRandValueAccess", "SectionStateMixin", "FluidAccess", "FluidStateFastMixin",
 				 "FlowingFluidFastMixin", "EntityFluidInteractionFastMixin", "EntityFluidTrackerMixin",
@@ -77,7 +78,7 @@ public class VanadiumCommonMixinPlugin implements IMixinConfigPlugin {
 			case "CubeVoxelShapeFastMixin", "BlockCollisionsFastMixin", "BlockGetterFastMixin", "CollisionGetterFastMixin", "EntityFastTickMixin",
 				 "InsideBlockEffectCollectorFastMixin", "ServerLevelFastChunkLookupMixin" -> cfg.engineFastCollisions;
 			case "EntityEquipmentFastMixin", "EntitySectionStorageFastMixin", "LevelDragonPartsFastMixin",
-				 "TrackedEntityFastMixin", "LeavesBlockFastMixin" -> cfg.engineFastEntityLookup;
+				 "TrackedEntityFastMixin", "LeavesBlockFastMixin", "ServerEntityGetterNearestMixin" -> cfg.engineFastEntityLookup;
 			case "SimpleBitStorageFastMixin", "LinearPaletteFastMixin", "PalettedContainerCopyInvoker",
 				 "PalettedContainerFastMixin", "PalettedContainerDataCowMixin", "ChunkSectionSaveMixin", "PackedLongArrayMixin" -> cfg.engineFastPalettedStorage;
 			case "AquiferFastMixin", "BlenderFastMixin", "BlendingDataFastMixin", "BulkSectionAccessFastMixin", "CubicSplineFastMixin",
@@ -112,7 +113,8 @@ public class VanadiumCommonMixinPlugin implements IMixinConfigPlugin {
 			case "ConnectionFlushMixin" -> cfg.networkFlushConsolidation;
 			case "Utf8StringFastMixin", "VarIntFastMixin", "VarLongFastMixin" -> cfg.networkFastVarInt;
 			case "GizmosCollectorAccess", "GizmosPoolMixin", "GizmosTemporaryCollectionMixin",
-				 "LivingEntityDirtyAttributesMixin" -> cfg.engineIdleShortCircuits;
+				 "LivingEntityDirtyAttributesMixin", "ComposterEmptySlotsMixin", "ComposterInputSlotsMixin", "ComposterOutputSlotsMixin",
+				 "MthCeilLog2Mixin", "LegacyRandomSourceGaussianAccess" -> cfg.engineIdleShortCircuits;
 			default -> true;
 		};
 	}
@@ -231,6 +233,10 @@ public class VanadiumCommonMixinPlugin implements IMixinConfigPlugin {
 		registerYield("Utf8StringFastMixin", "krypton");
 		registerYield("VarLongFastMixin", "krypton");
 		registerYield("ProfilerFastMixin", "badoptimizations");
+		for (String part : new String[] {"Empty", "Input", "Output"}) {
+			registerYield("Composter" + part + "SlotsMixin", "lithium", "radium", "canary");
+		}
+		registerYield("CompoundTagMapMixin", "lithium", "radium", "canary", "c2me");
 		// Polydium changes the same methods, and its injectors cannot apply to a merged overwrite.
 		alsoYield("polydium",
 			"PalettedContainerCopyInvoker", "PalettedContainerFastMixin", "PalettedContainerDataCowMixin", "PackedLongArrayMixin", "ChunkSectionSaveMixin",
