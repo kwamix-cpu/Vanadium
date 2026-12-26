@@ -1,0 +1,18 @@
+package com.vanadium.mixin.client.engine;
+
+import com.vanadium.VanadiumCommon;
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.LevelLoadTracker;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+
+@Mixin(LevelLoadTracker.class)
+abstract class LevelLoadDelayMixin {
+    @ModifyExpressionValue(method = "isLevelReady", at = @At(value = "FIELD",
+            target = "Lnet/minecraft/client/multiplayer/LevelLoadTracker;closeDelayMs:J"))
+    private long vanadium$readyDelay(long delay) {
+        return delay == 500 && VanadiumCommon.config().loadingSkipLevelLoadDelay
+                && Minecraft.getInstance().hasSingleplayerServer() ? 0 : delay;
+    }
+}

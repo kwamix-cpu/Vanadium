@@ -1,0 +1,69 @@
+package com.vanadium.mixin.client.terrain;
+
+import com.vanadium.VanadiumCommon;
+import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
+import org.joml.Vector3d;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Redirect;
+
+/**
+ * Vanilla's occlusion-graph ray march (the {@code >60}-block visibility walk over each face of
+ * every propagated section, run on the render thread for partial updates and on the occlusion
+ * executor for async full rebuilds) allocates two {@code Vector3d}s per face and a fresh
+ * {@code BlockPos} per march step. All three are fully initialized at construction, mutated only
+ * locally, and never escape the method — so thread-local scratch instances are drop-in identical
+ * while removing the bulk of the graph update's GC churn. Runs on both the render thread and the
+ * occlusion executor, hence the per-thread scratch.
+ */
+@Mixin(net.minecraft.client.renderer.SectionOcclusionGraph.class)
+public abstract class SectionOcclusionGraphRayMarchMixin {
+	@Unique
+	private static final ThreadLocal<Vector3d[]> VANADIUM$RAY_SCRATCH = ThreadLocal.withInitial(
+		() -> new Vector3d[] {new Vector3d(), new Vector3d()});
+	@Unique
+	private static final ThreadLocal<BlockPos.MutableBlockPos> VANADIUM$MARCH_POS = ThreadLocal.withInitial(
+		BlockPos.MutableBlockPos::new);
+
+	@Redirect(
+		method = "runUpdates",
+		at = @At(value = "NEW", target = "(DDD)Lorg/joml/Vector3d;", ordinal = 0)
+	)
+	private Vector3d vanadium$marchCorner(double x, double y, double z) {
+		if (!VanadiumCommon.config().terrainFastFrustumAndGrid) {
+			return new Vector3d(x, y, z);
+		}
+		Vector3d corner = VANADIUM$RAY_SCRATCH.get()[0];
+		corner.set(x, y, z);
+		return corner;
+	}
+
+	@Redirect(
+		method = "runUpdates",
+		at = @At(value = "NEW", target = "(DDD)Lorg/joml/Vector3d;", ordinal = 1)
+	)
+	private Vector3d vanadium$marchRay(double x, double y, double z) {
+		if (!VanadiumCommon.config().terrainFastFrustumAndGrid) {
+			return new Vector3d(x, y, z);
+		}
+		Vector3d ray = VANADIUM$RAY_SCRATCH.get()[1];
+		ray.set(x, y, z);
+		return ray;
+	}
+
+	@Redirect(
+		method = "runUpdates",
+		at = @At(
+			value = "INVOKE",
+			target = "Lnet/minecraft/core/BlockPos;containing(DDD)Lnet/minecraft/core/BlockPos;"
+		)
+	)
+	private BlockPos vanadium$marchPos(double x, double y, double z) {
+		if (!VanadiumCommon.config().terrainFastFrustumAndGrid) {
+			return BlockPos.containing(x, y, z);
+		}
+		return VANADIUM$MARCH_POS.get().set(Mth.floor(x), Mth.floor(y), Mth.floor(z));
+	}
+}

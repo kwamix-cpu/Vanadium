@@ -1,0 +1,85 @@
+// Opt-in competitor-agnostic benchmark probe injected only during benchmark runs.
+gradle.projectsEvaluated {
+	def p = gradle.rootProject
+	def benchOut = p.findProperty('vanadium.benchOut') ?: p.file('build/bench/out').absolutePath
+	def benchLabel = p.findProperty('vanadium.benchLabel') ?: 'vanadium'
+	def benchBackend = p.findProperty('vanadium.benchBackend') ?: 'OPENGL'
+	def benchWorld = p.findProperty('vanadium.benchWorld') ?: 'New World'
+	def benchDisableVanadium = (p.findProperty('vanadium.benchDisableVanadium') ?: 'false').toString().toBoolean()
+	def benchJfr = (p.findProperty('vanadium.benchJfr') ?: 'true').toString().toBoolean()
+	def benchJfrAlloc = (p.findProperty('vanadium.benchJfrAlloc') ?: 'false').toString().toBoolean()
+	def benchSpark = (p.findProperty('vanadium.benchSpark') ?: 'false').toString().toBoolean()
+	def benchDurationSec = (p.findProperty('vanadium.benchDurationSec') ?: '6').toString()
+	def benchRd = (p.findProperty('vanadium.benchRd') ?: '20').toString()
+	def benchSuite = (p.findProperty('vanadium.benchSuite') ?: 'default').toString()
+	def benchRunId = (p.findProperty('vanadium.benchRunId') ?: '').toString().trim()
+	def benchFpsCap = (p.findProperty('vanadium.benchFpsCap') ?: '0').toString()
+	def benchVsync = (p.findProperty('vanadium.benchVsync') ?: 'false').toString()
+	def benchBorderless = (p.findProperty('vanadium.benchBorderless') ?: 'false').toString()
+
+	def probe = p.sourceSets.create('benchprobe') {
+		java.srcDir p.file('tools/bench/probe/java')
+		java.srcDir p.file('tools/bench/probe/java-26.2')
+		resources.srcDir p.file('tools/bench/probe/resources')
+		compileClasspath = p.sourceSets.client.compileClasspath
+		runtimeClasspath = output + compileClasspath
+	}
+	p.tasks.named('compileBenchprobeJava') {
+		options.release = 25
+		options.encoding = 'UTF-8'
+	}
+	def motionPhases = benchSuite in ['motion', 'flight', 'combat']
+	// Keep the additional timing hooks out of throughput and gameplay suites.
+	p.tasks.named('processBenchprobeResources') {
+		inputs.property('motionPhases', motionPhases)
+		inputs.property('combat', benchSuite == 'combat')
+		filesMatching('benchprobe.mixins.json') {
+			filter { String line ->
+				if (!motionPhases && (line.contains('PhaseBenchMixin"') || line.contains('"MouseHandlerBenchMixin"'))) return null
+				if (benchSuite != 'combat' && (line.contains('"Combat') || line.contains('"AttackInvoker"'))) return null
+				return line
+			}
+		}
+	}
+	def probeJar = p.tasks.register('benchProbeJar', Jar) {
+		from probe.output
+		archiveFileName = 'vanadium-bench-probe.jar'
+		destinationDirectory = p.file('build/bench/probe-jar')
+	}
+
+	def run = p.tasks.named('runClient').get()
+	run.dependsOn probeJar
+	run.classpath += p.files(probeJar)
+	run.maxHeapSize = '4096m'
+	run.jvmArgs(
+		"-Dvanadium.bench.out=${benchOut}",
+		"-Dvanadium.bench.label=${benchLabel}",
+		"-Dvanadium.bench.backend=${benchBackend}",
+		"-Dvanadium.bench.jfr=${benchJfr}",
+		"-Dvanadium.bench.jfrAlloc=${benchJfrAlloc}",
+		"-Dvanadium.bench.spark=${benchSpark}",
+		"-Dvanadium.bench.durationSec=${benchDurationSec}",
+		"-Dvanadium.bench.rd=${benchRd}",
+		"-Dvanadium.bench.suite=${benchSuite}",
+		"-Dvanadium.bench.fpsCap=${benchFpsCap}",
+		"-Dvanadium.bench.vsync=${benchVsync}",
+		"-Dvanadium.bench.borderless=${benchBorderless}"
+	)
+	if (!motionPhases) {
+		// The throughput suites deliberately run without a refresh-limited fallback.
+		run.jvmArgs '-Dvanadium.bench.uncappedPresentation=true'
+	}
+	if (benchRunId) {
+		run.jvmArgs "-Dvanadium.bench.runId=${benchRunId}"
+	}
+	if (benchDisableVanadium) {
+		run.jvmArgs '-Dfabric.debug.disableModIds=vanadium'
+	}
+	def extraJvm = p.findProperty('vanadium.extraJvmArgs')
+	if (extraJvm) {
+		extraJvm.toString().split(/\s+/).findAll { it }.each { run.jvmArgs it }
+	}
+	if (!p.hasProperty('vanadium.createWorld')) run.args '--quickPlaySingleplayer', benchWorld
+	else run.jvmArgs '-Dvanadium.bench.createWorld=true'
+	run.args '--graphicsBackend', benchBackend, '--width', (p.findProperty('vanadium.w') ?: '1080').toString(), '--height', (p.findProperty('vanadium.h') ?: '720').toString()
+}
