@@ -109,7 +109,7 @@ final class SetupTool {
 
 	static boolean protectedOverride(String id, Object next) {
 		return Boolean.TRUE.equals(next) && (id.startsWith("terrain") || id.startsWith("backend")
-			|| id.equals("guiHudFrameCache") || id.equals("modStandDownEnabled"));
+			|| id.equals("guiHudFrameCache"));
 	}
 
 	private int apply(Goal goal, SettingRow.Host host, boolean restore) {

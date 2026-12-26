@@ -139,7 +139,7 @@ class SetupRulesTest {
 		assertTrue(optimizations.contains("terrainMultiDraw") && optimizations.contains("engineFastLighting"));
 		assertFalse(optimizations.contains("engineParallelChunkLoading"), "off by default");
 		assertTrue(optimizations.stream().noneMatch(name -> name.startsWith("visual") || name.startsWith("diagnostics")
-			|| name.startsWith("windows") || name.equals("modStandDownEnabled")));
+			|| name.startsWith("windows")));
 	}
 
 	@Test
