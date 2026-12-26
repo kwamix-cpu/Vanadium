@@ -1,0 +1,22 @@
+package com.vanadium.mixin.client.backend;
+
+import com.vanadium.render.pacing.VanadiumPacerRuntime;
+import com.mojang.blaze3d.opengl.GlSurface;
+import com.mojang.blaze3d.systems.GpuSurface;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+/**
+ * Preserves vanilla's strict tear-free OpenGL VSync interval ({@code 1} instead of late-swap
+ * tearing {@code -1}) and notifies {@link VanadiumPacerRuntime} whenever the GL surface
+ * reconfigures so hardware VSync effectiveness is freshly evaluated.
+ */
+@Mixin(GlSurface.class)
+abstract class GlSurfaceMixin {
+	@Inject(method = "configure", at = @At("RETURN"))
+	private void vanadium$noteConfigure(GpuSurface.Configuration config, CallbackInfo ci) {
+		VanadiumPacerRuntime.onSurfaceConfigured();
+	}
+}

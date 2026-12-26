@@ -1,0 +1,56 @@
+package com.vanadium.mixin.client.fastwrite;
+
+import com.vanadium.render.engine.ReusableListIterators;
+import com.vanadium.render.fastwrite.FastCuboidWriter;
+import com.vanadium.render.fastwrite.ReusableSpriteExpander;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import java.util.Iterator;
+import java.util.List;
+import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+/**
+ * Reuses a single {@link ReusableSpriteExpander} inside 26.2 {@link ModelFeatureRenderer#prepareModel}
+ * for standard {@link TextureAtlasSprite} wrappers (eliminating per-model
+ * {@code SpriteCoordinateExpander} allocations across chests, beds, banners, and trim layers) and
+ * pools the {@code submits} iterator in {@link ModelFeatureRenderer#buildGroup}.
+ */
+@Mixin(ModelFeatureRenderer.class)
+abstract class ModelFeatureRendererSpriteExpanderMixin {
+	@Unique
+	private final ReusableSpriteExpander vanadium$spriteExpander = new ReusableSpriteExpander();
+
+	@Redirect(
+		method = "prepareModel",
+		at = @At(
+			value = "INVOKE",
+			target = "Lnet/minecraft/client/renderer/texture/TextureAtlasSprite;wrap(Lcom/mojang/blaze3d/vertex/VertexConsumer;)Lcom/mojang/blaze3d/vertex/VertexConsumer;"
+		)
+	)
+	private VertexConsumer vanadium$reuseSpriteExpander(TextureAtlasSprite sprite, VertexConsumer consumer) {
+		if (sprite.getClass() == TextureAtlasSprite.class && FastCuboidWriter.isOnRenderThread()) {
+			return this.vanadium$spriteExpander.bind(consumer, sprite);
+		}
+		return sprite.wrap(consumer);
+	}
+
+	@Redirect(
+		method = "buildGroup",
+		at = @At(value = "INVOKE", target = "Ljava/util/List;iterator()Ljava/util/Iterator;")
+	)
+	@SuppressWarnings({"rawtypes", "unchecked"})
+	private static Iterator vanadium$reuseSubmitsIterator(List submits) {
+		return ReusableListIterators.acquire(submits);
+	}
+
+	@Inject(method = "buildGroup", at = @At("RETURN"))
+	private void vanadium$clearSpriteExpander(CallbackInfo ci) {
+		this.vanadium$spriteExpander.clear();
+	}
+}

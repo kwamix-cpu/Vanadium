@@ -1,0 +1,27 @@
+package com.vanadium.mixin.client.fastwrite;
+
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.gen.Accessor;
+import org.spongepowered.asm.mixin.gen.Invoker;
+
+/** Exposes flat particle arrays inside {@code QuadParticleRenderState$Storage} for batched native vertex writes and direct inline particle emission. */
+@Mixin(targets = "net.minecraft.client.renderer.state.level.QuadParticleRenderState$Storage")
+public interface QuadParticleStorageAccess {
+	@Accessor("capacity")
+	int vanadium$capacity();
+
+	@Accessor("floatValues")
+	float[] vanadium$floatValues();
+
+	@Accessor("intValues")
+	int[] vanadium$intValues();
+
+	@Accessor("currentParticleIndex")
+	int vanadium$count();
+
+	@Accessor("currentParticleIndex")
+	void vanadium$setCount(int count);
+
+	@Invoker("grow")
+	void vanadium$grow();
+}

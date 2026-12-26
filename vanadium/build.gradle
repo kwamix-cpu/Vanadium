@@ -1,0 +1,160 @@
+plugins {
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+
+// src/ is shared. versions/<minecraft>/src holds the mixins and glue that depend on the exact game version.
+def versionOverlay = file("versions/${minecraft_version}/src")
+ext.javaRelease = 25
+evaluationDependsOn(':api')
+evaluationDependsOn(':core')
+
+version = project.mod_version
+group = project.maven_group
+
+base {
+	archivesName = "vanadium"
+}
+
+repositories {
+	mavenCentral()
+	maven {
+		name = 'Fabric'
+		url = 'https://maven.fabricmc.net/'
+	}
+}
+
+loom {
+	splitEnvironmentSourceSets()
+	['main', 'client', 'test'].each { name ->
+		def set = sourceSets.getByName(name)
+		set.java.srcDir(new File(versionOverlay, "${name}/java"))
+		set.resources.srcDir(new File(versionOverlay, "${name}/resources"))
+	}
+	accessWidenerPath = new File(versionOverlay, 'main/resources/vanadium.accesswidener')
+	enableTransitiveAccessWideners = true
+
+	runConfigs.configureEach {
+		runDir project.findProperty('vanadium.runDir') ?: 'run'
+	}
+
+	mods {
+		'vanadium' {
+			sourceSet sourceSets.main
+			sourceSet sourceSets.client
+		}
+	}
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
+	implementation project(':api')
+	implementation project(':core')
+
+	testImplementation sourceSets.client.output
+	testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+// Keep the camera math and its tests together across benchmark and normal
+// builds. Only the opt-in benchmark run loads the actual Fabric probe.
+sourceSets.test.java.srcDir 'tools/bench/probe/test'
+tasks.named('compileTestJava') {
+	source file('tools/bench/probe/java/benchprobe/CameraPan.java')
+	source file('tools/bench/probe/java/benchprobe/GcCounters.java')
+}
+
+tasks.named('test') {
+	useJUnitPlatform()
+}
+
+tasks.withType(ProcessResources).configureEach {
+	inputs.property 'version', project.version
+	inputs.property 'minecraft_version', project.minecraft_version
+	duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+	filesMatching('fabric.mod.json') {
+		expand 'version': project.version, 'minecraft_version': project.minecraft_version
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = javaRelease
+	it.options.encoding = 'UTF-8'
+	// Shipped classes keep file and line info for stack traces but drop local-variable tables.
+	if (!it.name.contains('Test')) {
+		it.options.debugOptions.debugLevel = 'source,lines'
+	}
+}
+
+java {
+	sourceCompatibility = JavaVersion.toVersion(javaRelease)
+	targetCompatibility = JavaVersion.toVersion(javaRelease)
+}
+
+tasks.withType(Jar).configureEach {
+	duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
+jar {
+	archiveClassifier = "mc${project.minecraft_version}"
+	from(project(':api').sourceSets.main.output)
+	from(project(':core').sourceSets.main.output)
+}
+
+// Every mixin class compiled for this version must be listed in exactly one mixin config
+// shipped for this version, and every listed mixin must exist. Catches shared/overlay drift.
+def verifyMixinConfigs = tasks.register('verifyMixinConfigs') {
+	def sets = ['main', 'client'].collect { sourceSets.getByName(it) }
+	inputs.files(sets.collect { it.java.sourceDirectories })
+	inputs.files(sets.collect { it.resources.sourceDirectories })
+	doLast {
+		def slurper = new groovy.json.JsonSlurper()
+		def sources = [:]
+		sets.each { set ->
+			set.java.srcDirs.findAll { it.isDirectory() }.each { root ->
+				def mixinRoot = new File(root, 'com/vanadium/mixin')
+				if (!mixinRoot.isDirectory()) return
+				mixinRoot.eachFileRecurse(groovy.io.FileType.FILES) { f ->
+					// Plugins live directly in com.vanadium.mixin; mixins live in its subpackages.
+					if (f.name.endsWith('.java') && f.parentFile != mixinRoot) {
+						def fqn = (root.toPath().relativize(f.toPath()).toString().replace(File.separator, '.') - ~/\.java$/).toString()
+						if (sources.containsKey(fqn)) {
+							throw new GradleException("Duplicate mixin source ${fqn} for Minecraft ${project.minecraft_version}:\n  ${sources[fqn]}\n  ${f}")
+						}
+						sources[fqn] = f
+					}
+				}
+			}
+		}
+		def listed = [:]
+		sets.each { set ->
+			set.resources.srcDirs.findAll { it.isDirectory() }.each { root ->
+				root.eachFileMatch(~/.*\.mixins\.json/) { cfgFile ->
+					def cfg = slurper.parse(cfgFile)
+					['mixins', 'client', 'server'].each { side ->
+						(cfg[side] ?: []).each { name ->
+							def fqn = "${cfg.package}.${name}".toString()
+							if (listed.containsKey(fqn)) {
+								throw new GradleException("Mixin ${fqn} is listed in both ${listed[fqn]} and ${cfgFile.name}")
+							}
+							listed[fqn] = cfgFile.name
+						}
+					}
+				}
+			}
+		}
+		def missing = listed.keySet() - sources.keySet()
+		def unlisted = sources.keySet() - listed.keySet()
+		if (missing || unlisted) {
+			throw new GradleException("Mixin configs out of sync for Minecraft ${project.minecraft_version}:" +
+				(missing ? "\n  listed without a source file: ${missing.sort()}" : '') +
+				(unlisted ? "\n  source file not in any config: ${unlisted.sort()}" : ''))
+		}
+	}
+}
+
+tasks.named('check') {
+	dependsOn ':api:check', ':core:check', verifyMixinConfigs
+}

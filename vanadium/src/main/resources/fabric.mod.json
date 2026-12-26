@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "id": "vanadium",
+  "version": "${version}",
+  "name": "Vanadium",
+  "description": "One performance mod in place of several: a direct chunk builder, regional terrain drawing, culling, GPU-instanced mobs and particles, frame pacing, and a controller that holds your target FPS.",
+  "authors": [
+    "KwamiX"
+  ],
+  "contributors": [
+    "Kalib (Ephemera, the code base Vanadium is built on)",
+    "The Embeddium and CaffeineMC contributors (chunk lighting technique)"
+  ],
+  "license": [
+    "LGPL-3.0-only",
+    "MIT"
+  ],
+  "icon": "assets/vanadium/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "com.vanadium.VanadiumCommon"
+    ],
+    "client": [
+      "com.vanadium.VanadiumClient"
+    ]
+  },
+  "mixins": [
+    "vanadium.mixins.json",
+    "vanadium.worldgen.mixins.json",
+    {
+      "config": "vanadium.client.mixins.json",
+      "environment": "client"
+    },
+    {
+      "config": "vanadium.client.versioned.mixins.json",
+      "environment": "client"
+    }
+  ],
+  "accessWidener": "vanadium.accesswidener",
+  "custom": {
+    "vanadium:engine_ownership": true,
+    "vanadium:world_visual_ownership": true
+  },
+  "depends": {
+    "fabricloader": ">=0.20.0",
+    "minecraft": "~${minecraft_version}",
+    "java": ">=25"
+  },
+  "breaks": {
+    "ephemera": "*"
+  }
+}

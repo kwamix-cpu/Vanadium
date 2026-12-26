@@ -1,0 +1,31 @@
+# Builds and tests the Vanadium mod, which is its own Gradle project in vanadium/.
+name: vanadium
+on:
+  pull_request:
+    paths: ['vanadium/**', '.github/workflows/vanadium.yml']
+  push:
+    branches: [setup/multiversion-scaffold]
+    paths: ['vanadium/**', '.github/workflows/vanadium.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: vanadium
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '25'
+          distribution: 'temurin'
+      - uses: gradle/actions/setup-gradle@v4
+      - run: chmod +x ./gradlew
+      - run: ./gradlew build --no-daemon --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vanadium-jar
+          path: vanadium/build/libs/
