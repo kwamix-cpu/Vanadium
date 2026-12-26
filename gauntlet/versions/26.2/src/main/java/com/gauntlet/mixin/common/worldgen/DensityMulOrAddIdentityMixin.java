@@ -1,0 +1,49 @@
+package com.gauntlet.mixin.common.worldgen;
+
+import com.gauntlet.GauntletCommon;
+import com.gauntlet.engine.worldgen.DensityGraphReconstruction;
+import net.minecraft.world.level.levelgen.DensityFunction;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+/**
+ * Single-visit identity for vanilla {@code mapChildren}: the mapped input is identity-equal.
+ * Vanilla re-walks the entire noise-router graph 8x per generated chunk (NoiseRouter + 6 climate
+ * sampler parameters + finalDensity), rebuilding every immutable node per walk even when all
+ * mapped children are identity-equal.
+ *
+ * <p>Applies the visitor exactly once and never falls through: identity returns {@code this},
+ * otherwise reconstructs the exact node vanilla's body builds —
+ * {@code new MulOrAdd(node.specificType, mapped, outMin, outMax, node.argument)} with
+ * vanilla's transformed range bounds (ADD shifts both bounds by {@code argument}; MUL scales
+ * both and swaps when {@code argument < 0}) — through {@link DensityGraphReconstruction} (the
+ * type is package-private with a private constructor and its {@code Type} enum is not
+ * referencable from this package).
+ * A HEAD pre-apply that falls through is what made the wave-5 identity mixins double-visit every
+ * non-identity subtree (O(2^d) in graph depth); single-apply is vanilla semantics, so this is a
+ * correctness fix as much as a performance one.
+ */
+@Mixin(targets = "net.minecraft.world.level.levelgen.DensityFunctions$MulOrAdd")
+public abstract class DensityMulOrAddIdentityMixin {
+	@Shadow private DensityFunction input;
+	@Shadow private double argument;
+
+	@Inject(method = "mapChildren", at = @At("HEAD"), cancellable = true)
+	private void gauntlet$singleVisitIdentity(DensityFunction.Visitor visitor, CallbackInfoReturnable<DensityFunction> cir) {
+		if (!GauntletCommon.config().engineFastWorldgenNoise || !DensityGraphReconstruction.mulOrAddReady()) {
+			return;
+		}
+		DensityFunction mapped = visitor.apply(this.input);
+		if (mapped == this.input) {
+			cir.setReturnValue((DensityFunction) (Object) this);
+			return;
+		}
+		DensityFunction rebuilt = DensityGraphReconstruction.mulOrAdd(this, mapped, this.argument);
+		if (rebuilt != null) {
+			cir.setReturnValue(rebuilt);
+		}
+	}
+}

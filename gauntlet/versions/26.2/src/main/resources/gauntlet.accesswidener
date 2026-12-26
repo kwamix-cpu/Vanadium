@@ -1,0 +1,36 @@
+accessWidener	v2	official
+accessible	class	net/minecraft/world/level/chunk/PalettedContainer$Data
+accessible	class	net/minecraft/world/level/levelgen/SurfaceRules$SurfaceRule
+accessible	class	net/minecraft/world/level/levelgen/SurfaceRules$Context
+accessible	field	net/minecraft/world/level/levelgen/SurfaceRules$Context	blockX	I
+accessible	field	net/minecraft/world/level/levelgen/SurfaceRules$Context	blockY	I
+accessible	field	net/minecraft/world/level/levelgen/SurfaceRules$Context	blockZ	I
+accessible	class	net/minecraft/world/level/levelgen/SurfaceRules$LazyCondition
+extendable	class	net/minecraft/world/level/levelgen/SurfaceRules$LazyCondition
+accessible	class	net/minecraft/world/level/levelgen/SurfaceRules$LazyYCondition
+extendable	class	net/minecraft/world/level/levelgen/SurfaceRules$LazyYCondition
+accessible	field	net/minecraft/world/level/levelgen/OreVeinifier$VeinType	ore	Lnet/minecraft/world/level/block/state/BlockState;
+accessible	field	net/minecraft/world/level/levelgen/OreVeinifier$VeinType	rawOreBlock	Lnet/minecraft/world/level/block/state/BlockState;
+accessible	field	net/minecraft/world/level/levelgen/OreVeinifier$VeinType	filler	Lnet/minecraft/world/level/block/state/BlockState;
+accessible	field	net/minecraft/world/level/levelgen/OreVeinifier$VeinType	minY	I
+accessible	field	net/minecraft/world/level/levelgen/OreVeinifier$VeinType	maxY	I
+accessible	field	net/minecraft/client/renderer/DynamicUniforms	chunkSections	Lnet/minecraft/client/renderer/DynamicUniformStorage;
+accessible	class	com/mojang/blaze3d/vertex/UberGpuBuffer$StagedAllocationEntry
+accessible	class	net/minecraft/client/renderer/feature/RenderTypeFeatureRenderer$Group
+accessible	method	net/minecraft/client/renderer/feature/RenderTypeFeatureRenderer$Group	<init>	(Lnet/minecraft/client/renderer/StagedVertexBuffer;Z)V
+accessible	class	net/minecraft/client/renderer/StagedVertexBuffer$GpuBufferPool
+accessible	class	net/minecraft/client/renderer/StagedVertexBuffer$GpuBufferPool$PendingRecycle
+accessible	class	net/minecraft/client/gui/render/GuiRenderer$Draw
+accessible	method	net/minecraft/client/gui/render/GuiRenderer$Draw	<init>	(Lnet/minecraft/client/renderer/StagedVertexBuffer$Draw;Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/client/gui/render/TextureSetup;Lnet/minecraft/client/gui/navigation/ScreenRectangle;)V
+accessible	class	com/mojang/blaze3d/framegraph/FrameGraphBuilder$Handle
+accessible	class	com/mojang/blaze3d/vulkan/VulkanTransientMemory$VulkanAllocation
+accessible	class	com/mojang/blaze3d/opengl/GlCommandEncoder
+accessible	class	com/mojang/blaze3d/opengl/GlDevice
+accessible	class	com/mojang/blaze3d/opengl/GlRenderPass
+accessible	class	net/minecraft/client/renderer/state/gui/GuiRenderState$Node
+accessible	method	net/minecraft/client/renderer/state/gui/GuiRenderState$Node	<init>	(Lnet/minecraft/client/renderer/state/gui/GuiRenderState$Node;)V
+accessible	field	net/minecraft/client/renderer/rendertype/RenderType	state	Lnet/minecraft/client/renderer/rendertype/RenderSetup;
+accessible	field	net/minecraft/client/renderer/rendertype/RenderSetup	textures	Ljava/util/Map;
+accessible	field	net/minecraft/client/renderer/rendertype/RenderSetup	textureTransform	Lnet/minecraft/client/renderer/rendertype/TextureTransform;
+accessible	class	net/minecraft/client/renderer/rendertype/RenderSetup$TextureBinding
+accessible	class	net/minecraft/server/level/ServerChunkCache$MainThreadExecutor

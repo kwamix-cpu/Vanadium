@@ -1,0 +1,135 @@
+package com.gauntlet.core.config;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+final class ConfigStoreTest {
+	@Test
+	void removedOptionsAreIgnoredAndDroppedOnSave(@TempDir Path dir) throws Exception {
+		Path path = dir.resolve("gauntlet.json");
+		Files.writeString(path, """
+			{"engineFastMath": true, "engineFastChunkLookup": false}
+			""");
+		ConfigStore store = new ConfigStore(path);
+		GauntletConfig config = store.load();
+		assertFalse(config.engineFastChunkLookup);
+		store.save(config);
+		assertFalse(Files.readString(path).contains("engineFastMath"));
+		assertFalse(store.load().engineFastChunkLookup);
+	}
+
+	@Test
+	void corruptJsonIsBackedUpPreservingOriginalBytes(@TempDir Path dir) throws Exception {
+		Path cfgPath = dir.resolve("gauntlet.json");
+		String broken = "{ \"visualAoStrength\": 1.2, BROKEN";
+		Files.writeString(cfgPath, broken, StandardCharsets.UTF_8);
+
+		ConfigStore store = new ConfigStore(cfgPath);
+		GauntletConfig loaded = store.load();
+		assertNotNull(loaded);
+		assertEquals(1.08f, loaded.visualAoStrength, 1e-6f);
+
+		List<Path> backups;
+		try (var stream = Files.list(dir)) {
+			backups = stream.filter(p -> p.getFileName().toString().startsWith("gauntlet.json.corrupt-")).toList();
+		}
+		assertEquals(1, backups.size(), "Corrupt config must be backed up instead of silently overwritten");
+		assertEquals(broken, Files.readString(backups.get(0), StandardCharsets.UTF_8));
+
+		// Saving defaults afterwards writes a fresh valid config without disturbing the backup.
+		store.save(loaded);
+		assertTrue(Files.exists(cfgPath));
+		assertEquals(broken, Files.readString(backups.get(0), StandardCharsets.UTF_8));
+	}
+
+	@Test
+	void nanAndInfinityFloatsAreSanitizedAndSaveNeverThrows(@TempDir Path dir) throws Exception {
+		Path cfgPath = dir.resolve("gauntlet.json");
+		String json = """
+			{
+			  "visualAoStrength": NaN,
+			  "visualDitherStrength": Infinity,
+			  "visualChunkFadeDurationSeconds": -Infinity,
+			  "visualHeldWorldLightRadius": NaN,
+			  "visualHeldWorldLightStrength": NaN
+			}
+			""";
+		Files.writeString(cfgPath, json, StandardCharsets.UTF_8);
+
+		ConfigStore store = new ConfigStore(cfgPath);
+		GauntletConfig loaded = store.load();
+		assertEquals(1.08f, loaded.visualAoStrength, 1e-6f);
+		assertEquals(2.0f, loaded.visualDitherStrength, 1e-6f);
+		assertEquals(0.0f, loaded.visualChunkFadeDurationSeconds, 1e-6f);
+		assertTrue(Float.isFinite(loaded.visualHeldWorldLightRadius));
+		assertTrue(Float.isFinite(loaded.visualHeldWorldLightStrength));
+
+		assertDoesNotThrow(() -> store.save(loaded));
+		GauntletConfig reloaded = store.load();
+		assertEquals(1.08f, reloaded.visualAoStrength, 1e-6f);
+	}
+
+	@Test
+	void unknownEnumAndBlankFileFallBackToDefaults(@TempDir Path dir) throws Exception {
+		Path cfgPath = dir.resolve("gauntlet.json");
+		Files.writeString(cfgPath, "   \n  ", StandardCharsets.UTF_8);
+		ConfigStore store = new ConfigStore(cfgPath);
+		GauntletConfig blank = store.load();
+		assertEquals(GauntletConfig.LeavesCullingMode.DEPTH, blank.leavesCullingMode);
+
+		Files.writeString(cfgPath, "{\"leavesCullingMode\":\"UNKNOWN_MODE\",\"diagnosticsHudScale\":\"TINY\",\"schemaVersion\":0}", StandardCharsets.UTF_8);
+		GauntletConfig unknownEnum = store.load();
+		assertEquals(GauntletConfig.LeavesCullingMode.DEPTH, unknownEnum.leavesCullingMode);
+		assertEquals(GauntletConfig.DiagnosticsHudScale.AUTO, unknownEnum.diagnosticsHudScale);
+		assertEquals(ConfigStore.CURRENT_SCHEMA_VERSION, unknownEnum.schemaVersion);
+	}
+
+	@Test
+	void preservesSubRefreshCapAcrossRestarts(@TempDir Path dir) {
+		ConfigStore store = new ConfigStore(dir.resolve("gauntlet.json"));
+		var settings = new GauntletConfig();
+		settings.extendedFpsLimit = 237;
+		store.save(settings);
+		assertEquals(237, store.load().extendedFpsLimit);
+	}
+
+	@Test
+	void saveAndLoadRoundTripsEveryField(@TempDir Path dir) throws Exception {
+		Path cfgPath = dir.resolve("gauntlet.json");
+		ConfigStore store = new ConfigStore(cfgPath);
+		GauntletConfig expected = new GauntletConfig();
+		expected.visualSmoothFog = false;
+		expected.visualAoStrength = 1.24f;
+		expected.visualDitherStrength = 0.75f;
+		expected.visualChunkFadeDurationSeconds = 1.15f;
+		expected.visualSmoothEntityLighting = false;
+		expected.visualSmoothLightmap = false;
+		expected.visualSmoothThirdPersonCamera = false;
+		expected.visualSmoothEyeHeight = false;
+		expected.visualSmoothFov = false;
+		expected.visualHeldWorldLight = true;
+		expected.visualAnisotropicLevel = 16;
+		expected.extendedFpsLimit = 300;
+		expected.diagnosticsHudCorner = GauntletConfig.DiagnosticsHudCorner.BOTTOM_RIGHT;
+		expected.diagnosticsHudScale = GauntletConfig.DiagnosticsHudScale.X0_75;
+
+		store.save(expected);
+		GauntletConfig actual = store.load();
+
+		for (Field f : GauntletConfig.class.getDeclaredFields()) {
+			if (Modifier.isStatic(f.getModifiers())) {
+				continue;
+			}
+			assertEquals(f.get(expected), f.get(actual), "Mismatch on field " + f.getName());
+		}
+	}
+}

@@ -1,0 +1,78 @@
+package com.gauntlet.mixin.client.engine;
+
+import com.gauntlet.engine.client.ClientChunkCacheFastAccess;
+import com.gauntlet.engine.client.ClientChunkStorageFastLookup;
+import com.gauntlet.engine.common.FastLightUpdateTarget;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientChunkCache;
+import net.minecraft.core.SectionPos;
+import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
+import org.jspecify.annotations.Nullable;
+import org.objectweb.asm.Opcodes;
+import org.spongepowered.asm.mixin.Final;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Overwrite;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Coerce;
+
+/**
+ * Eliminates two redundant {@code volatile} reads of {@code ClientChunkCache.storage} (and the
+ * view-radius-swap TOCTOU window) on every client chunk lookup by mirroring the active storage
+ * reference through {@link ClientChunkStorageFastLookup}.
+ */
+@Mixin(ClientChunkCache.class)
+abstract class ClientChunkCacheFastMixin implements ClientChunkCacheFastAccess, FastLightUpdateTarget {
+	@Shadow @Final private LevelChunk emptyChunk;
+	@Unique private volatile @Nullable ClientChunkStorageFastLookup gauntlet$storage;
+
+	@Override
+	public @Nullable ClientChunkStorageFastLookup gauntlet$storageLookup() {
+		return this.gauntlet$storage;
+	}
+
+	@Override
+	public void gauntlet$onLightUpdate(LightLayer layer, long sectionNode) {
+		Minecraft.getInstance().levelExtractor.setSectionDirty(
+			SectionPos.x(sectionNode), SectionPos.y(sectionNode), SectionPos.z(sectionNode));
+	}
+
+	@WrapOperation(
+		method = {"<init>", "updateViewRadius"},
+		at = @At(
+			value = "FIELD",
+			target = "Lnet/minecraft/client/multiplayer/ClientChunkCache;storage:Lnet/minecraft/client/multiplayer/ClientChunkCache$Storage;",
+			opcode = Opcodes.PUTFIELD
+		)
+	)
+	private void gauntlet$mirrorStorage(
+		ClientChunkCache instance,
+		@Coerce Object value,
+		Operation<Void> original
+	) {
+		original.call(instance, value);
+		this.gauntlet$storage = (value instanceof ClientChunkStorageFastLookup lookup) ? lookup : null;
+	}
+
+	/**
+	 * @author Gauntlet
+	 * @reason Single-volatile-read client chunk lookup without MixinExtras {@code @WrapMethod}
+	 *         {@code Operation} closure allocations on every block/light/entity lookup.
+	 */
+	@Overwrite
+	public @Nullable LevelChunk getChunk(int x, int z, ChunkStatus status, boolean load) {
+		ClientChunkStorageFastLookup lookup = this.gauntlet$storage;
+		if (lookup != null) {
+			LevelChunk chunk = lookup.gauntlet$getChunkIfValid(x, z);
+			if (chunk != null) {
+				return chunk;
+			}
+		}
+		return load ? this.emptyChunk : null;
+	}
+}

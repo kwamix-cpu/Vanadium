@@ -1,0 +1,85 @@
+// Opt-in competitor-agnostic benchmark probe injected only during benchmark runs.
+gradle.projectsEvaluated {
+	def p = gradle.rootProject
+	def benchOut = p.findProperty('gauntlet.benchOut') ?: p.file('build/bench/out').absolutePath
+	def benchLabel = p.findProperty('gauntlet.benchLabel') ?: 'gauntlet'
+	def benchBackend = p.findProperty('gauntlet.benchBackend') ?: 'OPENGL'
+	def benchWorld = p.findProperty('gauntlet.benchWorld') ?: 'New World'
+	def benchDisableGauntlet = (p.findProperty('gauntlet.benchDisableGauntlet') ?: 'false').toString().toBoolean()
+	def benchJfr = (p.findProperty('gauntlet.benchJfr') ?: 'true').toString().toBoolean()
+	def benchJfrAlloc = (p.findProperty('gauntlet.benchJfrAlloc') ?: 'false').toString().toBoolean()
+	def benchSpark = (p.findProperty('gauntlet.benchSpark') ?: 'false').toString().toBoolean()
+	def benchDurationSec = (p.findProperty('gauntlet.benchDurationSec') ?: '6').toString()
+	def benchRd = (p.findProperty('gauntlet.benchRd') ?: '20').toString()
+	def benchSuite = (p.findProperty('gauntlet.benchSuite') ?: 'default').toString()
+	def benchRunId = (p.findProperty('gauntlet.benchRunId') ?: '').toString().trim()
+	def benchFpsCap = (p.findProperty('gauntlet.benchFpsCap') ?: '0').toString()
+	def benchVsync = (p.findProperty('gauntlet.benchVsync') ?: 'false').toString()
+	def benchBorderless = (p.findProperty('gauntlet.benchBorderless') ?: 'false').toString()
+
+	def probe = p.sourceSets.create('benchprobe') {
+		java.srcDir p.file('tools/bench/probe/java')
+		java.srcDir p.file('tools/bench/probe/java-26.2')
+		resources.srcDir p.file('tools/bench/probe/resources')
+		compileClasspath = p.sourceSets.client.compileClasspath
+		runtimeClasspath = output + compileClasspath
+	}
+	p.tasks.named('compileBenchprobeJava') {
+		options.release = 25
+		options.encoding = 'UTF-8'
+	}
+	def motionPhases = benchSuite in ['motion', 'flight', 'combat']
+	// Keep the additional timing hooks out of throughput and gameplay suites.
+	p.tasks.named('processBenchprobeResources') {
+		inputs.property('motionPhases', motionPhases)
+		inputs.property('combat', benchSuite == 'combat')
+		filesMatching('benchprobe.mixins.json') {
+			filter { String line ->
+				if (!motionPhases && (line.contains('PhaseBenchMixin"') || line.contains('"MouseHandlerBenchMixin"'))) return null
+				if (benchSuite != 'combat' && (line.contains('"Combat') || line.contains('"AttackInvoker"'))) return null
+				return line
+			}
+		}
+	}
+	def probeJar = p.tasks.register('benchProbeJar', Jar) {
+		from probe.output
+		archiveFileName = 'gauntlet-bench-probe.jar'
+		destinationDirectory = p.file('build/bench/probe-jar')
+	}
+
+	def run = p.tasks.named('runClient').get()
+	run.dependsOn probeJar
+	run.classpath += p.files(probeJar)
+	run.maxHeapSize = '4096m'
+	run.jvmArgs(
+		"-Dgauntlet.bench.out=${benchOut}",
+		"-Dgauntlet.bench.label=${benchLabel}",
+		"-Dgauntlet.bench.backend=${benchBackend}",
+		"-Dgauntlet.bench.jfr=${benchJfr}",
+		"-Dgauntlet.bench.jfrAlloc=${benchJfrAlloc}",
+		"-Dgauntlet.bench.spark=${benchSpark}",
+		"-Dgauntlet.bench.durationSec=${benchDurationSec}",
+		"-Dgauntlet.bench.rd=${benchRd}",
+		"-Dgauntlet.bench.suite=${benchSuite}",
+		"-Dgauntlet.bench.fpsCap=${benchFpsCap}",
+		"-Dgauntlet.bench.vsync=${benchVsync}",
+		"-Dgauntlet.bench.borderless=${benchBorderless}"
+	)
+	if (!motionPhases) {
+		// The throughput suites deliberately run without a refresh-limited fallback.
+		run.jvmArgs '-Dgauntlet.bench.uncappedPresentation=true'
+	}
+	if (benchRunId) {
+		run.jvmArgs "-Dgauntlet.bench.runId=${benchRunId}"
+	}
+	if (benchDisableGauntlet) {
+		run.jvmArgs '-Dfabric.debug.disableModIds=gauntlet'
+	}
+	def extraJvm = p.findProperty('gauntlet.extraJvmArgs')
+	if (extraJvm) {
+		extraJvm.toString().split(/\s+/).findAll { it }.each { run.jvmArgs it }
+	}
+	if (!p.hasProperty('gauntlet.createWorld')) run.args '--quickPlaySingleplayer', benchWorld
+	else run.jvmArgs '-Dgauntlet.bench.createWorld=true'
+	run.args '--graphicsBackend', benchBackend, '--width', (p.findProperty('gauntlet.w') ?: '1080').toString(), '--height', (p.findProperty('gauntlet.h') ?: '720').toString()
+}

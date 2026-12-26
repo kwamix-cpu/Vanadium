@@ -1,0 +1,233 @@
+package com.gauntlet.ui;
+
+import com.gauntlet.core.diagnostics.FrameBudget;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.locale.Language;
+import net.minecraft.network.chat.Component;
+
+/** Shared GUI helpers and fixed diagnostic HUD colors. */
+final class UiTheme {
+	static final int SURFACE_SUNKEN = 0xFF0A1420;
+	static final int BORDER = 0xFF324A5F;
+	static final int ACCENT_LINE = 0xFF79E3ED;
+	static final int DIVIDER = 0x249DC9DB;
+	static final int GRID = 0x309DC9DB;
+	static final int TEXT = 0xFFF3F8FC;
+	static final int TEXT_DIM = 0xFFB2C8DA;
+	static final int TEXT_FAINT = 0xFF8197AB;
+	static final int GOOD = 0xFF34D399;
+	static final int WARN = 0xFFFBBF24;
+	static final int BAD = 0xFFF87171;
+	static final int HUD_BACK = 0x900A0A0A;
+	static final int LOGO_BG = 0xFF216579;
+	static final int LOGO_FG = 0xFFBCF8FF;
+
+	/** Screen margin a cursor-anchored mini-tooltip always stays inside. */
+	private static final int MINI_TIP_MARGIN = 4;
+	/** Gap between the cursor and a mini-tooltip's top-left corner. */
+	private static final int MINI_TIP_OFFSET_X = 8;
+	private static final int MINI_TIP_OFFSET_Y = 12;
+
+	private static final String ELLIPSIS = "...";
+
+	private UiTheme() {}
+
+	/** Filled square-cornered rectangle. */
+	static void box(GuiGraphicsExtractor g, int x, int y, int w, int h, int color) {
+		g.fill(x, y, x + w, y + h, color);
+	}
+
+	/** One-pixel outline of a rectangle. */
+	static void outline(GuiGraphicsExtractor g, int x, int y, int w, int h, int color) {
+		g.fill(x, y, x + w, y + 1, color);
+		g.fill(x, y + h - 1, x + w, y + h, color);
+		g.fill(x, y + 1, x + 1, y + h - 1, color);
+		g.fill(x + w - 1, y + 1, x + w, y + h - 1, color);
+	}
+
+	/** {@code text} cut to {@code maxWidth} with a trailing ellipsis when it does not fit. */
+	static String fit(Font font, String text, int maxWidth) {
+		if (font.width(text) <= maxWidth) {
+			return text;
+		}
+		int room = maxWidth - font.width(ELLIPSIS);
+		if (room <= 0) {
+			return "";
+		}
+		return font.plainSubstrByWidth(text, room).stripTrailing() + ELLIPSIS;
+	}
+
+	/** Translation of {@code key}, or {@code fallback} when the language file does not have it yet. */
+	static Component tr(String key, String fallback) {
+		return Language.getInstance().has(key) ? Component.translatable(key) : Component.literal(fallback);
+	}
+
+	/** Position of the first case-insensitive occurrence of {@code needle} at or after {@code from}, or -1. */
+	static int indexOfIgnoreCase(String haystack, String needle, int from) {
+		int n = needle.length();
+		if (n == 0) {
+			return -1;
+		}
+		for (int i = Math.max(0, from), last = haystack.length() - n; i <= last; i++) {
+			if (haystack.regionMatches(true, i, needle, 0, n)) {
+				return i;
+			}
+		}
+		return -1;
+	}
+
+	/** Bar color for one frame time (uncapped legacy 120 / 60 FPS thresholds). */
+	static int frameTimeColor(float ms) {
+		return frameTimeColor(ms, 0.0f);
+	}
+
+	/** Bar color for one frame time against an active frame budget ({@code <= 0} uses legacy 120/60 bands). */
+	static int frameTimeColor(float ms, float budgetMs) {
+		return bandColor(FrameBudget.frameTimeBand(ms, budgetMs));
+	}
+
+	/** Health color for 1% / 0.1% low FPS against an active target FPS ({@code <= 0} uses legacy 60/30 bands). */
+	static int lowFpsColor(double lowFps, int targetFps, int zeroColor) {
+		if (!Double.isFinite(lowFps) || lowFps <= 0.0) {
+			return zeroColor;
+		}
+		return bandColor(FrameBudget.lowFpsBand(lowFps, targetFps));
+	}
+
+	private static int bandColor(FrameBudget.Band band) {
+		return switch (band) {
+			case GOOD -> GOOD;
+			case WARN -> WARN;
+			case BAD -> BAD;
+		};
+	}
+
+	/**
+	 * Top of a popup of height {@code boxH} attached to an anchor spanning {@code anchorTop} to
+	 * {@code anchorBottom}: below it when that fits inside {@code areaTop..areaBottom}, else above,
+	 * else on whichever side has more room; always clamped to {@code [4, screenH - boxH - 4]}.
+	 */
+	static int popupY(int anchorTop, int anchorBottom, int boxH, int areaTop, int areaBottom, int screenH) {
+		int below = areaBottom - anchorBottom;
+		int above = anchorTop - areaTop;
+		int y = boxH <= below || (boxH > above && below >= above) ? anchorBottom : anchorTop - boxH;
+		return Math.max(4, Math.min(screenH - boxH - 4, y));
+	}
+
+	/**
+	 * Top-left of a cursor-anchored mini-tooltip of size {@code boxW} x {@code boxH}, packed as
+	 * {@code (x << 32) | y}: a small step right of and below the cursor, flipped left of the cursor
+	 * when that would leave the screen and the left side has room, and always clamped inside a
+	 * {@link #MINI_TIP_MARGIN} px margin on every side.
+	 */
+	static long miniTooltipPos(int mouseX, int mouseY, int boxW, int boxH, int screenW, int screenH) {
+		int x = mouseX + MINI_TIP_OFFSET_X;
+		if (x + boxW > screenW - MINI_TIP_MARGIN && mouseX - boxW - MINI_TIP_OFFSET_X >= MINI_TIP_MARGIN) {
+			x = mouseX - boxW - MINI_TIP_OFFSET_X;
+		}
+		x = Math.max(MINI_TIP_MARGIN, Math.min(screenW - boxW - MINI_TIP_MARGIN, x));
+		int y = mouseY + MINI_TIP_OFFSET_Y;
+		if (y + boxH > screenH - MINI_TIP_MARGIN) {
+			y = mouseY - boxH - MINI_TIP_MARGIN;
+		}
+		y = Math.max(MINI_TIP_MARGIN, Math.min(screenH - boxH - MINI_TIP_MARGIN, y));
+		return ((long) x << 32) | (y & 0xFFFFFFFFL);
+	}
+
+	/** Moves {@code current} toward {@code target}, framerate-independently, snapping within half a pixel. */
+	static double approach(double current, double target, double dtSeconds) {
+		return approach(current, target, dtSeconds, 0.5);
+	}
+
+	/** {@link #approach(double, double, double)} with a custom snap distance for 0..1 animation blends. */
+	static double approach(double current, double target, double dtSeconds, double epsilon) {
+		if (current == target) return target;
+		double next = current + (target - current) * (1.0 - Math.exp(-dtSeconds * 54.0));
+		return Math.abs(target - next) < epsilon ? target : next;
+	}
+
+	/** Channel-wise ARGB blend of {@code fromArgb} to {@code toArgb} at {@code t} in 0..1 (clamped). */
+	static int lerpColor(int fromArgb, int toArgb, double t) {
+		if (t <= 0.0) return fromArgb;
+		if (t >= 1.0) return toArgb;
+		int a = lerpChannel(fromArgb >>> 24, toArgb >>> 24, t);
+		int r = lerpChannel(fromArgb >>> 16 & 0xFF, toArgb >>> 16 & 0xFF, t);
+		int gr = lerpChannel(fromArgb >>> 8 & 0xFF, toArgb >>> 8 & 0xFF, t);
+		int b = lerpChannel(fromArgb & 0xFF, toArgb & 0xFF, t);
+		return a << 24 | r << 16 | gr << 8 | b;
+	}
+
+	private static int lerpChannel(int from, int to, double t) {
+		return (int) Math.round(from + (to - from) * t);
+	}
+
+	/** {@code argb} with its alpha channel scaled by {@code factor} in 0..1 (clamped). */
+	static int withAlpha(int argb, double factor) {
+		int a = (int) Math.round((argb >>> 24) * Math.max(0.0, Math.min(1.0, factor)));
+		return a << 24 | argb & 0x00FFFFFF;
+	}
+
+	/** Vertical text offset that centers one line in a box of height {@code h}. */
+	static int centerY(Font font, int y, int h) {
+		return y + (h - font.lineHeight) / 2 + 1;
+	}
+
+	/** The fist of {@code assets/gauntlet/icon.png}, one bit per pixel, leftmost highest. */
+	private static final int[] LOGO = {0x0000, 0x1B60, 0x1B6C, 0x1B6C, 0x092C, 0x1FFC, 0x5FFC, 0x7FFC, 0x7E7C, 0x3E7C, 0x1FFC, 0x0FF8, 0x0FF8, 0x0FF8, 0x1FFC, 0x0000};
+
+	static void drawLogo(GuiGraphicsExtractor g, int x, int y, int size) {
+		drawLogo(g, x, y, size, LOGO_BG, LOGO_FG);
+	}
+
+	static void drawLogo(GuiGraphicsExtractor g, int x, int y, int size, int bg, int fg) {
+		if (size < 7) {
+			return;
+		}
+		g.fill(x, y, x + size, y + size, bg);
+
+		for (int row = 0; row < 16; row++) {
+			int top = y + row * size / 16, bottom = y + (row + 1) * size / 16;
+			for (int column = 0; column < 16 && bottom > top; ) {
+				int start = column;
+				boolean on = (LOGO[row] >> 15 - column & 1) != 0;
+				while (column < 16 && (LOGO[row] >> 15 - column & 1) != 0 == on) column++;
+				if (on) g.fill(x + start * size / 16, top, x + column * size / 16, bottom, fg);
+			}
+		}
+	}
+
+	/** One-pixel integer Bresenham line between {@code (x0, y0)} and {@code (x1, y1)} inclusive. */
+	static void drawLine(GuiGraphicsExtractor g, int x0, int y0, int x1, int y1, int color) {
+		if (y0 == y1) {
+			g.fill(Math.min(x0, x1), y0, Math.max(x0, x1) + 1, y0 + 1, color);
+			return;
+		}
+		if (x0 == x1) {
+			g.fill(x0, Math.min(y0, y1), x0 + 1, Math.max(y0, y1) + 1, color);
+			return;
+		}
+		int dx = Math.abs(x1 - x0);
+		int dy = -Math.abs(y1 - y0);
+		int sx = x0 < x1 ? 1 : -1;
+		int sy = y0 < y1 ? 1 : -1;
+		int err = dx + dy;
+		int x = x0;
+		int y = y0;
+		while (true) {
+			g.fill(x, y, x + 1, y + 1, color);
+			if (x == x1 && y == y1) {
+				break;
+			}
+			int e2 = 2 * err;
+			if (e2 >= dy) {
+				err += dy;
+				x += sx;
+			}
+			if (e2 <= dx) {
+				err += dx;
+				y += sy;
+			}
+		}
+	}
+}

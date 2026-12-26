@@ -1,0 +1,16 @@
+.gradle/
+build/
+run/
+out/
+.idea/
+*.iml
+.vscode/
+*.log
+*.jfr
+*.hprof
+__pycache__/
+*.pyc
+
+# Client run log archives
+logs/
+.lwjgl/
