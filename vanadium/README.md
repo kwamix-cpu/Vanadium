@@ -4,6 +4,8 @@ One Fabric performance mod for Minecraft 26.2, in place of several. It covers ch
 
 Beta. Needs Java 25 and Fabric Loader 0.20 or newer. Fabric API is optional. Use it instead of Ephemera and Sodium: it refuses to start next to Ephemera, and switches its own terrain engine off next to Sodium.
 
+It runs next to Polydium, ImmediatelyFast, Lithium, C2ME, BadOptimizations, Particle Core and similar mods. Where one of them changes the same code, Vanadium's version switches itself off and theirs is used.
+
 Settings are under **Options → Video Settings**.
 
 ## What is new here

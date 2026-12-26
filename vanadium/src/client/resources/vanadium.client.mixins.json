@@ -6,6 +6,9 @@
   },
   "package": "com.vanadium.mixin.client",
   "compatibilityLevel": "JAVA_25",
+  "overwrites": {
+    "conformVisibility": true
+  },
   "plugin": "com.vanadium.mixin.VanadiumClientMixinPlugin",
   "client": [
     "backend.BufferBuilderResetAccess",

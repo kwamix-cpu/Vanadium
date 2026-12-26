@@ -69,8 +69,8 @@ public final class StartupWarmup {
 	private static void load(String name, boolean initialize, ClassLoader loader) {
 		try {
 			Class.forName(name, initialize, loader);
-		} catch (ClassNotFoundException | LinkageError e) {
-			// Another version or mod changed it. The game reports it if it needs the class itself.
+		} catch (ClassNotFoundException | LinkageError | RuntimeException e) {
+			// Another version or mod changed it; Fabric Loader wraps a failed mixin in a RuntimeException. The game reports it if it needs the class itself.
 			VanadiumCommon.LOGGER.debug("Not loaded ahead: {}", name, e);
 		}
 	}
