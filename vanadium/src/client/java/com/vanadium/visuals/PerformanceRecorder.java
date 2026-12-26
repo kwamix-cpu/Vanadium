@@ -64,6 +64,7 @@ public final class PerformanceRecorder implements ProfilerFiller {
 			stop(false);
 			return;
 		}
+		SpeedTest.cancel();
 		lastResult = null;
 		active = new PerformanceRecorder();
 		active.toast("vanadium.recording.started", Component.translatable("vanadium.recording.started.hint"));
@@ -108,7 +109,7 @@ public final class PerformanceRecorder implements ProfilerFiller {
 			return;
 		}
 		lastResult = Component.translatable("vanadium.recording.saving");
-		String about = done.about();
+		String about = about("Vanadium performance recording", done.pc) + "Cost of recording: " + done.markNs + " ns per section\n\n";
 		if (quitting) done.save(about);
 		else Thread.ofPlatform().name("Vanadium recording").daemon().start(() -> {
 			Path file = done.save(about);
@@ -203,8 +204,9 @@ public final class PerformanceRecorder implements ProfilerFiller {
 	}
 
 	/** The PC, the mods and the settings. Render thread. */
-	private String about() {
-		StringBuilder out = new StringBuilder("Vanadium performance recording. It holds no player names, chat, servers or positions.\n\n");
+	static String about(String title, PcMonitor pc) {
+		Minecraft minecraft = Minecraft.getInstance();
+		StringBuilder out = new StringBuilder(title).append(". It holds no player names, chat, servers or positions.\n\n");
 		var loader = FabricLoader.getInstance();
 		Runtime java = Runtime.getRuntime();
 		out.append("Graphics: ").append(RecorderGame.graphics()).append('\n');
@@ -224,12 +226,11 @@ public final class PerformanceRecorder implements ProfilerFiller {
 			.filter(id -> id.startsWith("file/")).collect(Collectors.joining(", "))).append('\n');
 		out.append("Mods: ").append(loader.getAllMods().stream().filter(mod -> mod.getContainingMod().isEmpty())
 			.map(mod -> mod.getMetadata().getId() + ' ' + mod.getMetadata().getVersion().getFriendlyString()).collect(Collectors.joining(", "))).append('\n');
-		out.append("Options: ").append(options()).append('\n');
-		out.append("Cost of recording: ").append(markNs).append(" ns per section\n\n");
+		out.append("Options: ").append(options(minecraft)).append('\n');
 		return out.toString();
 	}
 
-	private String options() {
+	private static String options(Minecraft minecraft) {
 		var o = minecraft.options;
 		return "limit " + o.framerateLimit().get() + ", now " + minecraft.getFramerateLimitTracker().getFramerateLimit() + ", vsync " + o.enableVsync().get()
 			+ ", when idle " + o.inactivityFpsLimit().get() + ", render distance " + o.getEffectiveRenderDistance() + " (set " + o.renderDistance().get()

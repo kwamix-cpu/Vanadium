@@ -1,6 +1,7 @@
 package com.vanadium.mixin.client.engine;
 
 import com.vanadium.visuals.PerformanceRecorder;
+import com.vanadium.visuals.SpeedTest;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.profiling.ProfilerFiller;
@@ -14,6 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class PerformanceRecorderMixin {
 	@ModifyReturnValue(method = "constructProfiler", at = @At("RETURN"))
 	private ProfilerFiller vanadium$record(ProfilerFiller profiler) {
+		SpeedTest.frame();
 		return PerformanceRecorder.decorate(profiler);
 	}
 
