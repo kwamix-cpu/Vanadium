@@ -94,6 +94,20 @@ final class ConfigStoreTest {
 	}
 
 	@Test
+	void maxFpsSetupFromAnOlderVersionTurnsReflexOffOnce(@TempDir Path dir) throws Exception {
+		Path file = dir.resolve("vanadium.json");
+		ConfigStore store = new ConfigStore(file);
+		Files.writeString(file, "{\"schemaVersion\":1,\"setupGoal\":\"MAX_FPS\",\"backendVulkanLowLatency\":\"REFLEX\"}", StandardCharsets.UTF_8);
+		VanadiumConfig config = store.load();
+		assertEquals(VanadiumConfig.VulkanLowLatencyMode.OFF, config.backendVulkanLowLatency);
+		config.backendVulkanLowLatency = VanadiumConfig.VulkanLowLatencyMode.REFLEX;
+		store.save(config);
+		assertEquals(VanadiumConfig.VulkanLowLatencyMode.REFLEX, store.load().backendVulkanLowLatency, "the player's own choice stays");
+		Files.writeString(file, "{\"schemaVersion\":1,\"setupGoal\":\"BALANCED\"}", StandardCharsets.UTF_8);
+		assertEquals(VanadiumConfig.VulkanLowLatencyMode.REFLEX, store.load().backendVulkanLowLatency);
+	}
+
+	@Test
 	void preservesSubRefreshCapAcrossRestarts(@TempDir Path dir) {
 		ConfigStore store = new ConfigStore(dir.resolve("vanadium.json"));
 		var settings = new VanadiumConfig();

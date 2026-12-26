@@ -17,7 +17,7 @@ import java.nio.file.StandardCopyOption;
  * Atomic, corruption-safe JSON configuration loader/saver.
  */
 public final class ConfigStore {
-	public static final int CURRENT_SCHEMA_VERSION = 1;
+	public static final int CURRENT_SCHEMA_VERSION = 2;
 	private static final Logger LOGGER = LoggerFactory.getLogger("VanadiumConfig");
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().serializeNulls().create();
 	private static final VanadiumConfig DEFAULTS = new VanadiumConfig();
@@ -101,6 +101,10 @@ public final class ConfigStore {
 
 	/** Upgrades older persisted configs to {@link #CURRENT_SCHEMA_VERSION}. */
 	public static void migrate(VanadiumConfig c) {
+		// Until beta.8 the Max FPS setup left Reflex on.
+		if (c.schemaVersion < 2 && "MAX_FPS".equals(c.setupGoal) && c.backendVulkanLowLatency == VanadiumConfig.VulkanLowLatencyMode.REFLEX) {
+			c.backendVulkanLowLatency = VanadiumConfig.VulkanLowLatencyMode.OFF;
+		}
 		if (c.schemaVersion < CURRENT_SCHEMA_VERSION) {
 			c.schemaVersion = CURRENT_SCHEMA_VERSION;
 		}

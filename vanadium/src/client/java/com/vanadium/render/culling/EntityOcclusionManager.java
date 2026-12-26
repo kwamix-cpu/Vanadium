@@ -326,7 +326,11 @@ public final class EntityOcclusionManager {
         boolean hit = memo != null && memo.matches(exclusionEpoch, terrainStamp, block, camCellX, camCellY, camCellZ);
         // Returning visible is safe even if a name, leash, team or renderer changed mid-tick.
         if (hit && memo.visible()) return false;
-        if (excluded(entity) || !isVanillaEntityRenderer(renderer)) return false;
+        if (excluded(entity) || !isVanillaEntityRenderer(renderer)) {
+            // It stays drawn until the next tick, so that a crowd of named mobs is not asked again every frame.
+            if (memo != null) memo.put(exclusionEpoch, terrainStamp, block, camCellX, camCellY, camCellZ, 0, 0, 0, 0, 0, 0, false);
+            return false;
+        }
         double minX, minY, minZ, maxX, maxY, maxZ;
         if (isDisplay) {
             Display display = (Display) entity;

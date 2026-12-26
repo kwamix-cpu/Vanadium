@@ -3,6 +3,7 @@ package com.vanadium.render.gui;
 import com.vanadium.core.gui.HudPacePolicy;
 import com.vanadium.platform.RenderPlatform;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -30,6 +31,10 @@ public final class HudPacer {
 	private static final HudPacePolicy POLICY = new HudPacePolicy();
 	private static final HeldDelta DELTA = new HeldDelta();
 	private static final long REFRESH_POLL_NS = 1_000_000_000L;
+
+	/** Comparing whole frames needs parts that stand down for these two. */
+	public static final boolean COMPARES_FRAMES = !FabricLoader.getInstance().isModLoaded("immediatelyfast")
+		&& !FabricLoader.getInstance().isModLoaded("gnetum");
 
 	private static boolean skipped;
 	private static boolean paceable;
@@ -94,7 +99,7 @@ public final class HudPacer {
 		boolean tickFrame = tick != lastTick;
 		lastTick = tick;
 		DELTA.add(delta);
-		if (POLICY.canReuse(now, tickFrame) && kept && current(mc)) {
+		if (POLICY.canReuse(now, tickFrame) && kept && current(mc) && GnetumHud.resting()) {
 			skipped = true;
 			return true;
 		}
@@ -105,7 +110,8 @@ public final class HudPacer {
 
 	/** The frame time to lay the HUD out with: everything since the last layout. */
 	public static DeltaTracker delta(DeltaTracker delta) {
-		return paceable ? DELTA : delta;
+		// Gnetum keeps its own count of the time each part of the HUD has missed.
+		return paceable && !GnetumHud.active() ? DELTA : delta;
 	}
 
 	/** Around every extraction. Afterwards the next one starts counting frame time from here. */
@@ -116,6 +122,10 @@ public final class HudPacer {
 		} else {
 			DELTA.reset();
 		}
+	}
+
+	public static boolean isExtracting() {
+		return extracting;
 	}
 
 	/** The camera's matrices or rotation were read. */
@@ -145,13 +155,14 @@ public final class HudPacer {
 			remember(mc);
 			// Only loaded, in-world frames can be skipped. DELTA holds the
 			// accumulated time including this frame until extraction finishes.
-			runExtraction(gui, DELTA, true, true, extraction);
+			runExtraction(gui, DELTA.now, true, true, extraction);
 		}
 	}
 
 	/** Whether the renderer should keep this frame's vertices. */
 	public static boolean wantsKeep() {
-		return paceable;
+		// Gnetum also draws parts of the HUD into its own picture while the HUD is extracted.
+		return paceable && !extracting;
 	}
 
 	public static void kept(boolean ok) {

@@ -1,9 +1,12 @@
 package com.vanadium.mixin.client.gui;
 
+import com.vanadium.render.gui.GuiFeatures;
+import com.vanadium.render.gui.KeptText;
 import com.vanadium.render.gui.WorldPreparedTextCache;
 import com.vanadium.render.instancing.StillText;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Local;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.feature.TextFeatureRenderer;
 import net.minecraft.util.FormattedCharSequence;
@@ -27,8 +30,11 @@ abstract class TextFeatureRendererCacheMixin {
 		Font.PreparedText cached = WorldPreparedTextCache.lookupOutline(font, seq, x, y, color);
 		if (cached != null) return cached;
 		Font.PreparedText built = original.call(font, seq, x, y, color);
-		WorldPreparedTextCache.storeOutline(font, seq, x, y, color, built);
-		return built;
+		KeptText kept = WorldPreparedTextCache.isDeferred() || !GuiFeatures.get().fastLtrText ? null
+			: KeptText.of(seq, built, Font.DisplayMode.NORMAL);
+		if (kept == null) return built;
+		WorldPreparedTextCache.storeOutline(font, seq, x, y, color, kept);
+		return kept;
 	}
 
 	@WrapOperation(
@@ -41,16 +47,16 @@ abstract class TextFeatureRendererCacheMixin {
 	private Font.PreparedText vanadium$cachePreparedWorldText(
 		Font font, FormattedCharSequence seq, float x, float y, int color,
 		boolean dropShadow, boolean includeEmpty, int backgroundColor,
-		Operation<Font.PreparedText> original
+		Operation<Font.PreparedText> original, @Local TextFeatureRenderer.Submit submit
 	) {
 		if (seq instanceof StillText.Frame still) return still;
-		Font.PreparedText cached = WorldPreparedTextCache.lookup(
-			font, seq, x, y, color, dropShadow, includeEmpty, backgroundColor);
-		if (cached != null) {
-			return cached;
-		}
+		Font.DisplayMode mode = submit.outlineColor() == 0 ? submit.displayMode() : Font.DisplayMode.POLYGON_OFFSET;
+		Font.PreparedText cached = WorldPreparedTextCache.lookupWorld(font, seq, x, y, color, dropShadow, backgroundColor, mode);
+		if (cached != null) return cached;
 		Font.PreparedText built = original.call(font, seq, x, y, color, dropShadow, includeEmpty, backgroundColor);
-		WorldPreparedTextCache.store(font, seq, x, y, color, dropShadow, includeEmpty, backgroundColor, built);
-		return built;
+		KeptText kept = WorldPreparedTextCache.isDeferred() || !GuiFeatures.get().fastLtrText ? null : KeptText.of(seq, built, mode);
+		if (kept == null) return built;
+		WorldPreparedTextCache.storeWorld(font, seq, x, y, color, dropShadow, backgroundColor, kept);
+		return kept;
 	}
 }

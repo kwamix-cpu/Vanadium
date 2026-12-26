@@ -97,4 +97,17 @@ class ModPackCompatibilityTest {
 			assertTrue(yields(plugin, name, "polydium"), name);
 		}
 	}
+
+	/** Neither mod keeps laid-out text or skips whole HUD frames. HudPacer asks Gnetum before it skips. */
+	@Test
+	void keptTextAndHudKeepRunningBesideImmediatelyFastAndGnetum() {
+		var plugin = plugin();
+		for (String name : new String[] {"FontPreparedTextBuilderMixin", "NameTagFeatureRendererCacheMixin", "NameTagWidthMixin",
+				"TextFeatureRendererCacheMixin", "GameRendererHudPaceMixin", "GuiRendererHudPaceMixin", "GuiRendererRetainedFrameMixin"}) {
+			assertFalse(yields(plugin, name, "immediatelyfast"), name);
+			assertFalse(yields(plugin, name, "gnetum"), name);
+			assertTrue(yields(plugin, name, "polydium"), name);
+			assertTrue(yields(plugin, name, "modernui"), name);
+		}
+	}
 }

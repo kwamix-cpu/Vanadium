@@ -48,6 +48,9 @@ public final class VulkanLowLatencyRuntime {
 		if (!VulkanModernCapabilities.isVulkanActive()) {
 			return "n/a (OpenGL)";
 		}
+		if (VulkanModernCapabilities.OTHER_LOW_LATENCY) {
+			return "PolyReflex";
+		}
 		String nativeLabel = VulkanNativeLowLatency.statusLabel(mode);
 		if (nativeLabel != null) {
 			return nativeLabel;
@@ -63,9 +66,9 @@ public final class VulkanLowLatencyRuntime {
 		return VulkanNativeLowLatency.available();
 	}
 
-	/** True when the driver times the current frame. Radeon Anti-Lag leaves capped frames to the frame pacer. */
+	/** True when the driver, or PolyReflex, times the current frame. Radeon Anti-Lag leaves capped frames to the frame pacer. */
 	public static boolean driverPacesFrame() {
-		return VulkanNativeLowLatency.available()
+		return VulkanModernCapabilities.OTHER_LOW_LATENCY || VulkanNativeLowLatency.available()
 			|| VulkanAntiLag.available() && VanadiumPacerRuntime.isUncappedThroughputFrame();
 	}
 
@@ -79,6 +82,7 @@ public final class VulkanLowLatencyRuntime {
 	 * Returns {@code true} if the render thread waited on Vulkan GPU/queue sync.
 	 */
 	public static boolean awaitPreFrame(boolean nextFrameIsTick) {
+		if (VulkanModernCapabilities.OTHER_LOW_LATENCY) return false;
 		VulkanAntiLag.newFrame();
 		VanadiumConfig.VulkanLowLatencyMode mode = VanadiumCommon.config().backendVulkanLowLatency;
 		if (VulkanNativeLowLatency.available()) {

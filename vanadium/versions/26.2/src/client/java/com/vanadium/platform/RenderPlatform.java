@@ -15,6 +15,7 @@ import com.vanadium.render.fastwrite.FastLineWriter;
 import com.vanadium.render.fastwrite.FrameSubmitMatrixPool;
 import com.vanadium.render.gui.GuiItemBakingManager;
 import com.vanadium.render.gui.TextureSetupCache;
+import com.vanadium.render.gui.KeptNames;
 import com.vanadium.render.gui.WorldPreparedTextCache;
 import com.vanadium.render.instancing.InstancedGpu;
 import com.vanadium.render.terrain.ChunkRenderBatcher;
@@ -311,6 +312,7 @@ public final class RenderPlatform {
 	public static void onFrameHead() {
 		GuiItemBakingManager.beginFrame();
 		WorldPreparedTextCache.beginFrame();
+		KeptNames.beginFrame();
 		FastCuboidWriter.beginFrame();
 		FrameSubmitMatrixPool.resetFrame();
 	}
