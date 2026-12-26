@@ -112,8 +112,12 @@ public final class VulkanModernCapabilities {
 		int maxComputeWorkGroupCountX,
 		int maxDrawIndirectCount
 	) {
+		/**
+		 * Also what stands when another mod creates the device and the probe never runs. Every device with
+		 * {@code multiDrawIndirect}, which the game requires, takes at least 65535 draws in one call.
+		 */
 		static final Snapshot INACTIVE = new Snapshot(
-			false, 0, "", 0, false, false, false, false, false, false, false, false, false, false, false, 0, 0, 0, 0, 0, 0, 1
+			false, 0, "", 0, false, false, false, false, false, false, false, false, false, false, false, 0, 0, 0, 0, 0, 0, 65535
 		);
 
 		public String vendorLabel() {

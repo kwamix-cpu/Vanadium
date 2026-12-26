@@ -198,13 +198,16 @@ public final class VanadiumClientMixinPlugin extends VanadiumCommonMixinPlugin {
 		}) {
 			registerYield(m, "sodium", "iris", "oculus", "vulkanmod", "polydium");
 		}
-		// ImmediatelyFast draws the interface and text its own way.
+		// Only how a glyph's corners are written. ImmediatelyFast and Polydium change what happens before that.
 		for (String m : new String[] {
-			"BlitRenderStateFastWriteMixin", "ColoredRectangleRenderStateFastWriteMixin", "BakedSheetGlyphAccess", "GlyphEffectAccess", "VertexRunGlyphMixin"
+			"BakedSheetGlyphAccess", "BakedSheetGlyphFastWriteMixin", "GlyphEffectAccess", "VertexRunGlyphMixin"
 		}) {
+			registerYield(m, "sodium", "iris", "oculus", "vulkanmod");
+		}
+		// ImmediatelyFast draws the interface its own way.
+		for (String m : new String[] {"BlitRenderStateFastWriteMixin", "ColoredRectangleRenderStateFastWriteMixin"}) {
 			registerYield(m, "sodium", "iris", "oculus", "vulkanmod", "immediatelyfast", "polydium");
 		}
-		registerYield("BakedSheetGlyphFastWriteMixin", "sodium", "iris", "oculus", "vulkanmod", "immediatelyfast", "polydium");
 		registerRequires("AuroraMemoryCaptureMixin", "aurora");
 		registerRequires("AuroraMemoryRecorderMixin", "aurora");
 		for (String adapter : LEGACY_AURORA_ADAPTERS) {
@@ -408,8 +411,9 @@ public final class VanadiumClientMixinPlugin extends VanadiumCommonMixinPlugin {
 			"ParticleEngineCullingMixin", "QuadParticleCullingMixin", "ParticleOcclusionCacheMixin", "ParticleLightmapMixin", "ParticleMoveFastMixin",
 			"ParticleNoCollideMoveMixin", "SingleQuadParticleRotationMixin", "QuadParticleFeatureRendererFastMixin", "QuadParticleFeatureRendererGpuMixin",
 			"QuadParticleFastWriteMixin", "QuadParticleRenderStateLayerCacheMixin");
-		// GUI, items, text and sound.
+		// GUI, items, text and sound. Polydium keeps prepared text itself, so nothing ever reached our text caches.
 		alsoYield("polydium",
+			"NameTagFeatureRendererCacheMixin", "TextFeatureRendererCacheMixin", "GuiTextRenderStateCacheMixin",
 			"GuiItemAtlasMixin", "AtlasSlotMixin", "DynamicAtlasAllocatorMixin", "TrackingItemStackRenderStateMixin", "GuiRendererMixin",
 			"GuiRenderStateMixin", "GuiRenderStateNodeMixin", "GuiRendererRetainedFrameMixin", "GuiRendererTextBatchMixin", "GlyphRenderStateFastMixin",
 			"FontPreparedTextBuilderMixin", "FormattedBidiReorderMixin", "TextureSetupCacheMixin", "CuboidItemModelAabbMixin",
