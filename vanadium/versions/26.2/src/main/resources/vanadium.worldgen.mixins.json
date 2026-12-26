@@ -3,6 +3,9 @@
   "minVersion": "0.8",
   "package": "com.vanadium.mixin.common.worldgen",
   "compatibilityLevel": "JAVA_25",
+  "overwrites": {
+    "conformVisibility": true
+  },
   "plugin": "com.vanadium.mixin.VanadiumCommonMixinPlugin",
   "mixins": [
     "AquiferFastMixin",

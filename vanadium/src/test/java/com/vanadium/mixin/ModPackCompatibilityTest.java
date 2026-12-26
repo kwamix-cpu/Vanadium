@@ -1,0 +1,76 @@
+package com.vanadium.mixin;
+
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.google.gson.JsonParser;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import org.junit.jupiter.api.Test;
+
+class ModPackCompatibilityTest {
+	private static final String[] CONFIGS = {"vanadium.mixins.json", "vanadium.client.mixins.json",
+		"vanadium.client.versioned.mixins.json", "vanadium.worldgen.mixins.json"};
+
+	private static VanadiumClientMixinPlugin plugin() {
+		var plugin = new VanadiumClientMixinPlugin();
+		plugin.onLoad("com.vanadium.mixin.client");
+		return plugin;
+	}
+
+	private static boolean yields(VanadiumClientMixinPlugin plugin, String mixin, String mod) {
+		return plugin.yieldRules.getOrDefault(mixin, List.of()).contains(mod);
+	}
+
+	/** A misspelled name would silently leave a clashing mixin on. */
+	@Test
+	void polydiumRulesNameRealMixins() throws Exception {
+		Set<String> known = new HashSet<>();
+		for (String config : CONFIGS) {
+			try (var in = new InputStreamReader(getClass().getResourceAsStream("/" + config), StandardCharsets.UTF_8)) {
+				var json = JsonParser.parseReader(in).getAsJsonObject();
+				assertTrue(json.getAsJsonObject("overwrites").get("conformVisibility").getAsBoolean(), config);
+				for (String side : new String[] {"mixins", "client", "server"}) {
+					if (!json.has(side)) continue;
+					json.getAsJsonArray(side).forEach(e -> known.add(e.getAsString().substring(e.getAsString().lastIndexOf('.') + 1)));
+				}
+			}
+		}
+		var client = plugin();
+		var common = new VanadiumCommonMixinPlugin();
+		common.onLoad("com.vanadium.mixin");
+		for (var rules : List.of(client.yieldRules, common.yieldRules)) {
+			rules.forEach((name, mods) -> {
+				if (mods.equals(List.of("polydium"))) assertTrue(known.contains(name), name);
+			});
+		}
+	}
+
+	/** Each of these crashed a real mod pack. */
+	@Test
+	void clashingMixinsStandDown() {
+		var plugin = plugin();
+		for (String name : new String[] {"VulkanGpuSurfaceMixin", "GlobalSettingsUniformMixin", "EntityRenderStateShadowPoolMixin",
+				"StagedVertexBufferDrawMixin", "VulkanRenderPassMixin", "ModelResetPoseFastMixin"}) {
+			assertTrue(yields(plugin, name, "polydium"), name);
+		}
+		assertTrue(yields(plugin, "BoundTickingBlockEntityMixin", "lithium"));
+	}
+
+	/** The terrain engine reads through these, so it needs them wherever it runs itself. */
+	@Test
+	void terrainEngineKeepsRunningBesideOtherMods() {
+		var plugin = plugin();
+		for (String name : new String[] {"SingleVariantPartAccessor", "WeightedVariantListAccessor", "MultiPartChildrenAccessor"}) {
+			assertNull(plugin.yieldRules.get(name), name);
+		}
+		for (String name : new String[] {"TerrainSectionCompilerMixin", "QuadCollectionMeshMixin", "TerrainLevelRendererChunkBatchMixin"}) {
+			assertFalse(yields(plugin, name, "polydium"), name);
+			assertFalse(yields(plugin, name, "immediatelyfast"), name);
+		}
+	}
+}

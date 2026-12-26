@@ -11,7 +11,7 @@ import net.minecraft.client.renderer.entity.state.EntityRenderState;
  * {@link EntityRenderState#shadowPieces}. Eliminates per-entity per-frame {@code ArrayList} and
  * {@code ArrayList.grow} ({@code Object[10]}) churn inside {@link FastShadowCache} (~8.4 MB / 6 s
  * in {@code dense_world_crowd}) while guaranteeing zero aliasing by detaching each recycled state's
- * field to {@code List.of()} when {@code LevelRenderState.reset()} clears the frame's states.
+ * field to a fresh empty list when {@code LevelRenderState.reset()} clears the frame's states.
  */
 public final class ShadowPiecesListPool {
 	public interface Releasable {

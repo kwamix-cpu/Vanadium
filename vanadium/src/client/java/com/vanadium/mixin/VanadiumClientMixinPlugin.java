@@ -179,20 +179,20 @@ public final class VanadiumClientMixinPlugin extends VanadiumCommonMixinPlugin {
 		}) {
 			registerYield(m, "vulkanmod");
 		}
+		// Plain accessors of model parts and particles stay applied: the terrain mesher and particle culling read through them.
 		for (String m : new String[] {
 			"BufferBuilderAccess", "ByteBufferBuilderAccess", "BufferBuilderFastWriteMixin",
 			"BlitRenderStateFastWriteMixin", "ColoredRectangleRenderStateFastWriteMixin",
 			"ItemFeatureRendererFastMixin", "ItemStackRenderStateLazyLayersMixin", "ModelPartCubeFastWriteMixin", "PoseStackPoseAccess",
-			"QuadParticleFastWriteMixin", "QuadParticleStorageAccess", "SheetedDecalFastWriteMixin", "SpriteCoordinateExpanderFastWriteMixin",
+			"QuadParticleFastWriteMixin", "SheetedDecalFastWriteMixin", "SpriteCoordinateExpanderFastWriteMixin",
 			"BakedSheetGlyphAccess", "GlyphEffectAccess",
 			"BlockModelFeatureRendererFastMixin", "BlockModelRenderStatePlainMixin", "BlockStateModelWrapperPlainMixin",
-			"MultiPartChildrenAccessor", "SingleVariantPartAccessor", "WeightedVariantListAccessor",
 			"VertexRunBufferMixin", "VertexRunGlyphMixin", "VertexRunPairMixin", "VertexRunQuadMixin",
 			"VertexRunSpriteMixin", "ItemQuadMixin", "ItemQuadRunMixin"
 		}) {
-			registerYield(m, "sodium", "iris", "oculus", "vulkanmod", "immediatelyfast");
+			registerYield(m, "sodium", "iris", "oculus", "vulkanmod", "immediatelyfast", "polydium");
 		}
-		registerYield("BakedSheetGlyphFastWriteMixin", "sodium", "iris", "oculus", "vulkanmod", "immediatelyfast");
+		registerYield("BakedSheetGlyphFastWriteMixin", "sodium", "iris", "oculus", "vulkanmod", "immediatelyfast", "polydium");
 		registerRequires("AuroraMemoryCaptureMixin", "aurora");
 		registerRequires("AuroraMemoryRecorderMixin", "aurora");
 		for (String adapter : LEGACY_AURORA_ADAPTERS) {
@@ -347,6 +347,62 @@ public final class VanadiumClientMixinPlugin extends VanadiumCommonMixinPlugin {
 			"lambdynlights", "lambdynlights_api", "dynamiclights", "ryoamiclights", "sodiumdynamiclights", "lucent", "shimmer", "tschipcraft_dynamiclights");
 		registerYield("LevelRendererAnisotropyMixin",
 			"sodium", "vulkanmod", "canvas", "nvidium", "optifabric");
+		registerYield("BoundTickingBlockEntityMixin", "lithium", "radium", "canary");
+		registerPolydiumYields();
+	}
+
+	/**
+	 * Polydium optimizes many of the same methods. Its injectors cannot apply to a merged overwrite, and two
+	 * present threads or two uniform layouts crash the game, so these stand down as whole groups. The terrain
+	 * engine, culling, lighting and frame pacing stay on.
+	 */
+	private void registerPolydiumYields() {
+		// Vulkan device, submission and presentation: Polydium presents from its own thread and defers commands itself.
+		alsoYield("polydium",
+			"VulkanBackendMixin", "VulkanInstanceMixin", "VulkanQueueMixin", "VulkanGpuSurfaceMixin", "VulkanCommandEncoderMixin", "VulkanSubmitDepthMixin",
+			"VulkanSubmitRetryMixin", "VulkanTransientMemoryMixin", "TransientBlockAllocatorMixin", "VulkanRenderPassMixin",
+			"VulkanTextureBindingAccess", "VulkanBufferViewMixin", "VulkanDirectBufferMixin", "VulkanDevicePipelineCacheFastMixin",
+			"VulkanDevicePipelineCacheSaveMixin", "VulkanDevicePipelineInvoker", "VulkanRenderPipelineCacheMixin", "DestructionQueueFastMixin",
+			"MappableRingBufferDepthMixin");
+		// OpenGL state and submission.
+		alsoYield("polydium",
+			"GlCommandEncoderMixin", "GlRenderPassMixin", "GlRenderPassCloseMixin", "GlSubmitDepthMixin", "GlPersistentMappingDepthMixin",
+			"GlProgramSlotsMixin", "StagedWriteLeaseMixin", "GlCoherentStorageMixin", "GlDirectBufferFlushMixin", "GlFallbackTransientMemoryMixin",
+			"GlSamplerCacheMixin", "GlStateManagerCacheMixin", "GlTextureBindingAccess", "GlTextureMixin", "FrameBufferCacheMixin",
+			"SeparateVertexArrayCacheMixin");
+		// Vertex staging, uniforms and draw submission.
+		alsoYield("polydium",
+			"StagedVertexBufferPoolMixin", "StagedVertexBufferDrawMixin", "StagedVertexBufferDrawPoolMixin", "StagedVertexBufferDrawVersionedMixin",
+			"StagedVertexBufferEndDrawMixin", "StagedVertexBufferUploadMixin", "StagedVertexBufferBuilderPoolMixin", "StagedVertexBufferSortFastMixin",
+			"StagedVertexBufferRetainMixin", "StagedVertexBufferPoolEndFrameMixin", "BufferBuilderDirectFinishMixin", "BufferBuilderFastWriteMixin",
+			"ByteBufferBuilderResultMixin", "ByteBufferBuilderResultPoolMixin", "CountedUniformStorageMixin", "GlobalSettingsUniformMixin",
+			"CommandEncoderRenderPassFastMixin", "InternalRenderPassMixin", "RenderPassDescriptorFastMixin", "SimpleFeatureRenderPhaseSortFastMixin",
+			"SimpleFeatureRenderPhaseSubmitsFastMixin", "SubmitNodeStorageFastMixin", "SubmitNodeCollectionPoolMixin", "FeatureRendererMapFastMixin",
+			"FeatureRenderDispatcherPrepareFastMixin", "PreparedFrameExecutePhaseFastMixin", "RenderTypeFeatureRendererPoolMixin",
+			"RenderTypeScissorFastMixin", "GroupPreparedTypeMixin", "DrawRunMixin", "RenderSetupFastMixin", "RenderSetupTextureBindingAccess",
+			"RenderTypesEntityCacheMixin", "LevelRendererTransformMixin", "SkyRendererTransformMixin", "GameRendererTransformMixin", "ModelViewUniformMixin",
+			"SimpleGizmoCollectorFastMixin", "LevelRendererGizmoFastMixin");
+		// Models and entities: Polydium draws mobs from GPU meshes only while the model classes are otherwise unmodified.
+		alsoYield("polydium",
+			"ModelResetPoseFastMixin", "ModelPartFastChildrenMixin", "ModelPartTransformScratchMixin", "ModelPartKeptModelMixin",
+			"ModelPartCubeFastWriteMixin", "ModelFeatureRendererScopeMixin", "ModelFeatureRendererSpriteExpanderMixin", "PreparedFrameAccessor",
+			"FeatureRenderDispatcherInstancingMixin", "ModelFeatureRendererInstancingMixin", "RenderTypeFeatureRendererInstancingMixin",
+			"EntityRendererCacheMixin", "EntityRendererFrustumFastMixin", "EntityRendererStatePoolMixin",
+			"EntityRenderStateShadowPoolMixin", "LevelRendererShadowPoolMixin", "LevelRenderStateShadowPoolMixin", "BlockEntityRenderStateResetMixin",
+			"BlockEntityRendererCacheMixin", "BlockEntityRenderDispatcherPoolMixin", "FrustumFastMixin", "CameraCullFrustumReuseMixin",
+			"CameraFluidFastMixin");
+		// Particles: Polydium ticks and extracts them off the render thread.
+		alsoYield("polydium",
+			"ParticleEngineCullingMixin", "QuadParticleCullingMixin", "ParticleOcclusionCacheMixin", "ParticleLightmapMixin", "ParticleMoveFastMixin",
+			"ParticleNoCollideMoveMixin", "SingleQuadParticleRotationMixin", "QuadParticleFeatureRendererFastMixin", "QuadParticleFeatureRendererGpuMixin",
+			"QuadParticleFastWriteMixin", "QuadParticleRenderStateLayerCacheMixin");
+		// GUI, items, text and sound.
+		alsoYield("polydium",
+			"GuiItemAtlasMixin", "AtlasSlotMixin", "DynamicAtlasAllocatorMixin", "TrackingItemStackRenderStateMixin", "GuiRendererMixin",
+			"GuiRenderStateMixin", "GuiRenderStateNodeMixin", "GuiRendererRetainedFrameMixin", "GuiRendererTextBatchMixin", "GlyphRenderStateFastMixin",
+			"FontPreparedTextBuilderMixin", "FormattedBidiReorderMixin", "TextureSetupCacheMixin", "CuboidItemModelAabbMixin",
+			"CuboidItemModelSharedQuadsMixin", "LayerRenderStateSharedQuadsMixin", "ItemStackRenderStateAabbMixin", "ItemStackRenderStateLazyLayersMixin",
+			"DebugEntryMixin", "EnvironmentAttributeLerpMemoMixin", "SoundListenerMixin", "SoundEngineTickMixin");
 	}
 
 	@Override
@@ -443,7 +499,7 @@ public final class VanadiumClientMixinPlugin extends VanadiumCommonMixinPlugin {
 				 "ItemInHandRotationMixin", "ItemTransformRotationMixin",
 				 "ModelFeatureRendererScopeMixin",
 				 "ModelFeatureRendererSpriteExpanderMixin", "ModelPartCubeFastWriteMixin", "PoseStackPoseAccess", "PoseStackPoseFastMixin",
-				 "QuadParticleFastWriteMixin", "QuadParticleStorageAccess", "SheetedDecalFastWriteMixin", "SpriteCoordinateExpanderFastWriteMixin",
+				 "QuadParticleFastWriteMixin", "SheetedDecalFastWriteMixin", "SpriteCoordinateExpanderFastWriteMixin",
 				 "BakedSheetGlyphAccess", "GlyphEffectAccess", "BakedSheetGlyphFastWriteMixin",
 				 "BlockModelFeatureRendererFastMixin", "BlockModelRenderStatePlainMixin", "BlockStateModelWrapperPlainMixin",
 				 "MultiPartChildrenAccessor", "SingleVariantPartAccessor", "WeightedVariantListAccessor",

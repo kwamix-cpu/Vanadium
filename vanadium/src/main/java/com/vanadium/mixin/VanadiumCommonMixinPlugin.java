@@ -9,6 +9,7 @@ import org.spongepowered.asm.mixin.Mixins;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
@@ -51,6 +52,15 @@ public class VanadiumCommonMixinPlugin implements IMixinConfigPlugin {
 
 	protected void registerYield(String mixinSimpleName, String... ownerModIds) {
 		yieldRules.put(mixinSimpleName, Arrays.asList(ownerModIds));
+	}
+
+	/** Adds {@code modId} to the owners each of these mixins already yields to. */
+	protected void alsoYield(String modId, String... mixinSimpleNames) {
+		for (String name : mixinSimpleNames) {
+			List<String> owners = new ArrayList<>(yieldRules.getOrDefault(name, List.of()));
+			if (!owners.contains(modId)) owners.add(modId);
+			yieldRules.put(name, owners);
+		}
 	}
 
 	protected void registerRequires(String mixinSimpleName, String requiredModId) {
@@ -221,6 +231,11 @@ public class VanadiumCommonMixinPlugin implements IMixinConfigPlugin {
 		registerYield("Utf8StringFastMixin", "krypton");
 		registerYield("VarLongFastMixin", "krypton");
 		registerYield("ProfilerFastMixin", "badoptimizations");
+		// Polydium changes the same methods, and its injectors cannot apply to a merged overwrite.
+		alsoYield("polydium",
+			"PalettedContainerCopyInvoker", "PalettedContainerFastMixin", "PalettedContainerDataCowMixin", "PackedLongArrayMixin", "ChunkSectionSaveMixin",
+			"ClimateRTreeFastMixin", "ClimateRTreeNodeFastMixin", "VerticalGradientFastMixin", "GizmosCollectorAccess", "GizmosPoolMixin",
+			"GizmosTemporaryCollectionMixin");
 	}
 
 	@Override

@@ -55,18 +55,16 @@ class GuiItemMixinCompatibilityTest {
 		assertTrue(new VanadiumClientMixinPlugin().isConfigEnabled("ModelManagerReloadMixin", cfg));
 	}
 
+	/** Particle culling and the layer cache name this accessor, and naming one that was not applied throws. */
 	@Test
-	void particleStorageAccessorMatchesFastWriteYieldAndConfigRules() {
+	void particleStorageAccessorAlwaysApplies() {
 		var plugin = new VanadiumClientMixinPlugin();
 		plugin.onLoad("com.vanadium.mixin.client");
-		assertEquals(
-			plugin.yieldRules.get("QuadParticleFastWriteMixin"),
-			plugin.yieldRules.get("QuadParticleStorageAccess")
-		);
+		assertFalse(plugin.yieldRules.containsKey("QuadParticleStorageAccess"));
 		var cfg = new VanadiumConfig();
 		cfg.backendGlDispatchCache = false;
 		cfg.backendVulkanDispatchCache = false;
-		assertFalse(plugin.isConfigEnabled("QuadParticleStorageAccess", cfg));
+		assertTrue(plugin.isConfigEnabled("QuadParticleStorageAccess", cfg));
 	}
 
 	@Test

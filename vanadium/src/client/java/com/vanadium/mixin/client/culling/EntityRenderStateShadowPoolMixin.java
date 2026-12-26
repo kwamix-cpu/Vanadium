@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 
 /**
  * Borrows {@link EntityRenderState#shadowPieces} from {@link ShadowPiecesListPool} on the render
- * thread and detaches the field to {@code List.of()} when recycled at frame reset so no stale
+ * thread and detaches the field to a fresh empty list when recycled at frame reset so no stale
  * reference can alias a pooled list. When {@link RenderStatePool} claims the entire state for
  * reuse, ownership transfers to {@link RenderStatePool} so the backing {@code ArrayList} stays
  * attached and is cleared in place.
@@ -56,7 +56,8 @@ abstract class EntityRenderStateShadowPoolMixin implements ShadowPiecesListPool.
 		if (this.vanadium$shadowListPooled && ShadowPiecesListPool.isRenderThread()) {
 			this.vanadium$shadowListPooled = false;
 			List<EntityRenderState.ShadowPiece> list = this.shadowPieces;
-			this.shadowPieces = List.of();
+			// Mutable: another mod may keep the state and extract into it again.
+			this.shadowPieces = new ArrayList<>(0);
 			ShadowPiecesListPool.recycle(list);
 		}
 	}
