@@ -85,6 +85,8 @@ abstract class GuiRendererRetainedFrameMixin {
 		}
 		GuiFeatures features = GuiFeatures.get();
 		boolean enabled = features.hudFrameCache
+			&& HudPacer.COMPARES_FRAMES
+			&& !HudPacer.isExtracting()
 			&& features.layerIndexing
 			&& this.vertexBuffer instanceof StagedVertexBufferRetainAccess
 			&& RenderSystem.isOnRenderThread()

@@ -277,13 +277,18 @@ public final class VanadiumClientMixinPlugin extends VanadiumCommonMixinPlugin {
 		registerYield("HudLayerReplayMixin", "immediatelyfast", "modernui", "caxton", "gnetum", "exordium");
 		registerYield("TabListReplayMixin", "immediatelyfast", "modernui", "caxton", "gnetum", "exordium");
 		registerYield("GuiRendererMixin", "immediatelyfast", "modernui");
-		registerYield("GameRendererHudPaceMixin", "immediatelyfast", "modernui", "gnetum", "exordium", "vulkanmod");
-		registerYield("GuiRendererHudPaceMixin", "immediatelyfast", "modernui", "gnetum", "exordium");
-		registerYield("GuiRendererRetainedFrameMixin", "immediatelyfast", "modernui", "gnetum", "exordium", "vulkanmod");
+		// ImmediatelyFast and Gnetum change what a HUD frame holds, not when it is drawn. HudPacer asks Gnetum
+		// before it skips a frame.
+		registerYield("GameRendererHudPaceMixin", "modernui", "exordium", "vulkanmod");
+		registerYield("GuiRendererHudPaceMixin", "modernui", "exordium");
+		registerYield("GuiRendererRetainedFrameMixin", "modernui", "exordium", "vulkanmod");
 		registerYield("StagedVertexBufferRetainMixin", "vulkanmod");
 		registerYield("StagedVertexBufferPoolEndFrameMixin", "vulkanmod");
 		registerYield("FormattedBidiReorderMixin", "modernui", "caxton");
-		registerYield("FontPreparedTextBuilderMixin", "modernui", "caxton", "immediatelyfast");
+		registerYield("FontPreparedTextBuilderMixin", "modernui", "caxton");
+		registerYield("NameTagFeatureRendererCacheMixin", "modernui", "caxton");
+		registerYield("NameTagWidthMixin", "modernui", "caxton");
+		registerYield("TextFeatureRendererCacheMixin", "modernui", "caxton");
 		registerYield("FontTextureMixin", "modernui", "caxton", "immediatelyfast");
 		registerYield("GlyphRenderStateFastMixin", "modernui", "caxton", "immediatelyfast");
 		registerYield("GuiRendererTextBatchMixin", "immediatelyfast", "modernui", "caxton");
@@ -413,9 +418,9 @@ public final class VanadiumClientMixinPlugin extends VanadiumCommonMixinPlugin {
 			"QuadParticleFastWriteMixin", "QuadParticleRenderStateLayerCacheMixin");
 		// GUI, items, text and sound. Polydium keeps prepared text itself, so nothing ever reached our text caches.
 		alsoYield("polydium",
-			"NameTagFeatureRendererCacheMixin", "TextFeatureRendererCacheMixin", "GuiTextRenderStateCacheMixin",
+			"NameTagFeatureRendererCacheMixin", "NameTagWidthMixin", "EntityNameMixin", "EntityNamedMixin", "ComponentKnownMixin", "UpsideDownNameMixin", "TextFeatureRendererCacheMixin", "GuiTextRenderStateCacheMixin",
 			"GuiItemAtlasMixin", "AtlasSlotMixin", "DynamicAtlasAllocatorMixin", "TrackingItemStackRenderStateMixin", "GuiRendererMixin",
-			"GuiRenderStateMixin", "GuiRenderStateNodeMixin", "GuiRendererRetainedFrameMixin", "GuiRendererTextBatchMixin", "GlyphRenderStateFastMixin",
+			"GuiRenderStateMixin", "GuiRenderStateNodeMixin", "GameRendererHudPaceMixin", "GuiRendererHudPaceMixin", "GuiRendererRetainedFrameMixin", "GuiRendererTextBatchMixin", "GlyphRenderStateFastMixin",
 			"FontPreparedTextBuilderMixin", "FormattedBidiReorderMixin", "TextureSetupCacheMixin", "CuboidItemModelAabbMixin",
 			"CuboidItemModelSharedQuadsMixin", "LayerRenderStateSharedQuadsMixin", "ItemStackRenderStateAabbMixin", "ItemStackRenderStateLazyLayersMixin",
 			"DebugEntryMixin", "EnvironmentAttributeLerpMemoMixin", "SoundListenerMixin", "SoundEngineTickMixin");

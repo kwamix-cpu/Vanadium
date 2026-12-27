@@ -8,6 +8,7 @@ import com.mojang.blaze3d.vulkan.VulkanPhysicalDevice;
 import com.mojang.blaze3d.vulkan.init.VulkanFeature;
 import java.util.Collection;
 import java.util.Set;
+import net.fabricmc.loader.api.FabricLoader;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.vulkan.AMDAntiLag;
 import org.lwjgl.vulkan.EXTFullScreenExclusive;
@@ -56,12 +57,18 @@ public final class VulkanModernCapabilities {
 	public static final VulkanFeature FIFO_LATEST_READY_FEATURE = VulkanFeatureDefs.FIFO_LATEST_READY;
 	public static final VulkanFeature PRESENT_ID_FEATURE = VulkanFeatureDefs.PRESENT_ID;
 	public static final VulkanFeature ANTI_LAG_FEATURE = VulkanFeatureDefs.ANTI_LAG;
+	/**
+	 * PolyReflex drives the same driver call. Two sleeps in one frame only cost time, so Vanadium leaves
+	 * the queue to it. Its own switch is {@code -Dpolyreflex.off}.
+	 */
+	static final boolean OTHER_LOW_LATENCY =
+		FabricLoader.getInstance().isModLoaded("polyreflex") && !Boolean.getBoolean("polyreflex.off");
 	/** Kill switch for Radeon Anti-Lag 2 ({@code -Dvanadium.vulkan.amdAntiLag=false}). */
 	private static final boolean AMD_ANTI_LAG_ALLOWED =
-		!"false".equalsIgnoreCase(System.getProperty("vanadium.vulkan.amdAntiLag"));
+		!OTHER_LOW_LATENCY && !"false".equalsIgnoreCase(System.getProperty("vanadium.vulkan.amdAntiLag"));
 	/** Kill switch for the driver-native NVIDIA Reflex path ({@code -Dvanadium.vulkan.nvLowLatency=false}). */
 	private static final boolean NV_LOW_LATENCY_ALLOWED =
-		!"false".equalsIgnoreCase(System.getProperty("vanadium.vulkan.nvLowLatency"));
+		!OTHER_LOW_LATENCY && !"false".equalsIgnoreCase(System.getProperty("vanadium.vulkan.nvLowLatency"));
 
 	private static volatile Snapshot current = Snapshot.INACTIVE;
 	private static volatile boolean checkpointsBypassed;

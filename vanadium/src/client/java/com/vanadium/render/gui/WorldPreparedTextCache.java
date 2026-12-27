@@ -20,6 +20,8 @@ public final class WorldPreparedTextCache {
 	private static final int SLOTS = SETS * 2;
 	// Normal text uses bits 0 and 1 for drop shadow and empty glyphs.
 	private static final int OUTLINE = 4;
+	/** Text of {@link KeptText}, which menus cannot draw. */
+	private static final int WORLD = 8;
 
 	private static final long[] FINGERPRINTS = new long[SLOTS];
 	private static final Font[] FONTS = new Font[SLOTS];
@@ -47,6 +49,18 @@ public final class WorldPreparedTextCache {
 	public static void storeOutline(Font font, FormattedCharSequence seq, float x, float y, int color,
 			Font.PreparedText prepared) {
 		store(font, seq, x, y, color, OUTLINE, 0, prepared);
+	}
+
+	/** World text only: may return a {@link KeptText}. */
+	public static Font.PreparedText lookupWorld(Font font, FormattedCharSequence seq, float x, float y, int color,
+			boolean dropShadow, int backgroundColor, Font.DisplayMode mode) {
+		Font.PreparedText cached = lookup(font, seq, x, y, color, WORLD | (dropShadow ? 1 : 0), backgroundColor);
+		return cached instanceof KeptText kept && !kept.fits(mode) ? null : cached;
+	}
+
+	public static void storeWorld(Font font, FormattedCharSequence seq, float x, float y, int color,
+			boolean dropShadow, int backgroundColor, Font.PreparedText prepared) {
+		store(font, seq, x, y, color, WORLD | (dropShadow ? 1 : 0), backgroundColor, prepared);
 	}
 
 	public static void beginFrame() {

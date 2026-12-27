@@ -41,6 +41,10 @@ abstract class EntityLightProbeFastMixin {
 	@Unique private static int VANADIUM$TARGET_GATE = -1; // -1 = unknown, 1 = clean, 0 = foreign mixins
 	@Unique private static int VANADIUM$ENTITY_BASE_GATE = -1; // -1 = unknown, 1 = clean, 0 = merged/missing
 
+	// Only the render thread gets as far as these.
+	@Unique private Class<?> vanadium$cleanFor;
+	@Unique private boolean vanadium$clean;
+
 	/** Renderer subclasses may override the light levels and retain the passed position. */
 	@Unique
 	private static final ClassValue<Boolean> VANADIUM$RENDERER_CLEAN = new ClassValue<>() {
@@ -150,8 +154,15 @@ abstract class EntityLightProbeFastMixin {
 			gate = ClientMixinIntrospection.hasForeignMethodHooks(EntityRenderer.class) ? 0 : 1;
 			VANADIUM$TARGET_GATE = gate;
 		}
-		return gate == 1
-			&& VANADIUM$ENTITY_CLEAN.get(entity.getClass())
-			&& VANADIUM$RENDERER_CLEAN.get(this.getClass());
+		if (gate != 1) {
+			return false;
+		}
+		// A renderer almost always draws one kind of entity.
+		Class<?> type = entity.getClass();
+		if (type != this.vanadium$cleanFor) {
+			this.vanadium$clean = VANADIUM$ENTITY_CLEAN.get(type) && VANADIUM$RENDERER_CLEAN.get(this.getClass());
+			this.vanadium$cleanFor = type;
+		}
+		return this.vanadium$clean;
 	}
 }

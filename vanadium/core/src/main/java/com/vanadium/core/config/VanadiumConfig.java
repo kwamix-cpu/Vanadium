@@ -7,7 +7,7 @@ package com.vanadium.core.config;
  * from hardware-scoped engine toggles.
  */
 public final class VanadiumConfig {
-	public int schemaVersion = 1;
+	public int schemaVersion = 2;
 
 	// --- Terrain Rendering Engine ---
 	public boolean terrainEngineEnabled = true;

@@ -129,7 +129,8 @@ public final class SetupRules {
 		// Minecraft's slider ends in "Unlimited" at 260. Vanadium's own limit uses 0 for it.
 		r.put("options.framerateLimit", limit == 0 ? range(260, 260) : range(limit, limit));
 		r.put("extendedFpsLimit", range(limit, limit));
-		r.put("backendVulkanLowLatency", one("REFLEX", "OFF"));
+		// Reflex holds every frame back until the graphics card is ready for it.
+		r.put("backendVulkanLowLatency", one("OFF"));
 		r.put("engineParallelChunkLoading", one(false));
 		r.put("drawDistanceLimits", one(true));
 		r.put("maxParticlesPerSheet", range(512, 4096));

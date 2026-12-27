@@ -16,6 +16,9 @@ Vanadium starts from Ephemera, which already does most of the above. These parts
 - **Hold my FPS.** While the game runs slower than your target (60 by default), distant mobs, dropped items, chests, sign text and particles are hidden sooner, in three stages. Detail returns when there is room. A stage that does not make frames faster is undone. Players and name tags are never hidden. It is under **Culling**.
 - **GPU-drawn mobs on Mesa.** The shader behind them did not compile on Mesa, the usual Linux graphics driver, so mobs silently fell back to the slow path.
 - **Cheaper mobs beside Polydium and ImmediatelyFast.** Held and dropped items keep Vanadium's fast writer next to both mods, and mobs no longer go through a check meant for paintings and item frames.
+- **Name tags and other text in the world stay ready to draw.** Their letters are placed once and then only moved, also next to ImmediatelyFast, where Vanadium's text cache used to switch itself off. A mob's name is read about once a tick instead of every frame. This comes from Vantix, an older mod by the same author.
+- **The HUD keeps its last picture next to ImmediatelyFast and Gnetum.** It is laid out again at most once per screen refresh, and Vanadium leaves every frame alone in which Gnetum is still painting.
+- **No second Reflex.** The Max FPS setup now turns Reflex off, since it can hold frames back. Next to PolyReflex, which drives the same thing, Vanadium leaves it alone.
 - **Small engine speed-ups.** Mobs looking for a target compare distance before the costly line-of-sight test. Particles and client effects use a faster random generator, while the server and world generation keep vanilla's sequence. Composters reuse their slot lists, item data uses lighter maps, and equal names in identifiers share memory.
 - **Smooth-lighting strength works with Fabric API.** Fabric's renderer used to skip that setting for blocks.
 
@@ -45,6 +48,7 @@ LGPL-3.0. The parts that come from Ephemera remain available under its MIT licen
 
 - **Ephemera** by Kalib (MIT): the code base Vanadium is built on.
 - **Embeddium** (LGPL-3.0), and through it Sodium 0.5 by JellySquid and the CaffeineMC team: the light cache design behind the chunk builder, rewritten for 26.2.
+- **Vantix** by KwamiX, the author of Vanadium: the kept text and names. Vantix also carries an engine made from Polydium and a copy of Sodium. Neither was used.
 - **GPUBooster** by Mr.Toad and **Palladium** (both GPL-3.0): ideas behind the small engine speed-ups. The code here was written for Vanadium and none of theirs is included.
 - **Sodium** today and **Polydium** use a licence that rules out reuse in a competing mod (PolyForm Shield), so none of their code is here.
 
