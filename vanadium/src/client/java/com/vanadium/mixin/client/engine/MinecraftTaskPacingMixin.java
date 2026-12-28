@@ -5,6 +5,7 @@ import com.vanadium.visuals.VisualsDiagnostics;
 import com.vanadium.core.pacing.FrameBudgetPacer;
 import com.vanadium.core.pacing.FramePacketBudget;
 import com.vanadium.render.pacing.VanadiumPacerRuntime;
+import com.vanadium.render.pacing.FrameStallDiagnostics;
 import com.vanadium.render.pacing.PacketProcessorBudgetAccess;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -52,7 +53,7 @@ abstract class MinecraftTaskPacingMixin {
 
 	@Unique
 	private boolean vanadium$pollOneTask() {
-		return ((BlockableEventLoopInvoker) (Object) this).vanadium$pollTask();
+		return (Object) this instanceof BlockableEventLoopInvoker loop && loop.vanadium$pollTask();
 	}
 
 	@ModifyExpressionValue(
@@ -76,7 +77,8 @@ abstract class MinecraftTaskPacingMixin {
 			|| this.pendingReload != null
 			|| mc.gui == null
 			|| mc.gui.overlay() != null
-			|| ((BlockableEventLoopInvoker) (Object) this).vanadium$shouldRunAllTasks()) {
+			|| !((Object) this instanceof BlockableEventLoopInvoker loop)
+			|| loop.vanadium$shouldRunAllTasks()) {
 			return false;
 		}
 		Screen screen = mc.gui.screen();
@@ -103,7 +105,8 @@ abstract class MinecraftTaskPacingMixin {
 		budget.beginOptionalWork(vanadium$ticksDueThisFrame, VanadiumCommon.config().framePacerAdaptiveUploadBudget
 			&& vanadium$canBudgetClientQueue());
 		boolean record = VisualsDiagnostics.recording();
-		boolean measure = record || (budget.sharingOptionalWork() && processor instanceof PacketProcessorBudgetAccess a
+		boolean stallTrack = FrameStallDiagnostics.isEnabled();
+		boolean measure = record || stallTrack || (budget.sharingOptionalWork() && processor instanceof PacketProcessorBudgetAccess a
 			&& a.vanadium$hasQueuedPackets());
 		long start = measure ? System.nanoTime() : 0L;
 		try {
@@ -113,6 +116,7 @@ abstract class MinecraftTaskPacingMixin {
 				long elapsed = System.nanoTime() - start;
 				budget.chargeOptional(elapsed);
 				if (record) VisualsDiagnostics.packetsProcessed(elapsed);
+				if (stallTrack) FrameStallDiagnostics.addPacketNs(elapsed);
 			}
 		}
 	}
@@ -125,14 +129,18 @@ abstract class MinecraftTaskPacingMixin {
 		FrameBudgetPacer frameBudget = VanadiumPacerRuntime.budget();
 		FramePacketBudget packetBudget = VanadiumPacerRuntime.packetBudget();
 		boolean tick = this.vanadium$ticksDueThisFrame > 0;
-		if (tick && !FramePacketBudget.sliceTickBurst(frameBudget, this.vanadium$ticksDueThisFrame)) {
+		if (!(processor instanceof PacketProcessorBudgetAccess budgeted) || !vanadium$canBudgetClientQueue()) {
 			packetBudget.clearBacklog();
 			original.call(processor);
 			return;
 		}
-		if (!(processor instanceof PacketProcessorBudgetAccess budgeted) || !vanadium$canBudgetClientQueue()) {
+		if (tick && !FramePacketBudget.sliceTickBurst(frameBudget, this.vanadium$ticksDueThisFrame, packetBudget.hasBacklog())) {
 			packetBudget.clearBacklog();
-			original.call(processor);
+			if (FrameStallDiagnostics.isEnabled()) {
+				budgeted.vanadium$processQueuedPacketsBudgeted(Long.MAX_VALUE, Long.MAX_VALUE, this.vanadium$keepBudgeting, true);
+			} else {
+				original.call(processor);
+			}
 			return;
 		}
 		if (!budgeted.vanadium$hasQueuedPackets()) {
@@ -140,19 +148,32 @@ abstract class MinecraftTaskPacingMixin {
 			return;
 		}
 		long nowNs = System.nanoTime();
-		long budgetNs = packetBudget.computeBudgetNs(frameBudget, nowNs);
+		long budgetNs = tick
+			? packetBudget.computeTickBudgetNs(frameBudget, nowNs)
+			: packetBudget.computeBudgetNs(frameBudget, nowNs);
 		if (budgetNs == Long.MAX_VALUE) {
 			this.vanadium$escalatedThisFrame = true;
 			packetBudget.recordEscalationDrain();
-			original.call(processor);
+			if (FrameStallDiagnostics.isEnabled()) {
+				budgeted.vanadium$processQueuedPacketsBudgeted(Long.MAX_VALUE, Long.MAX_VALUE, this.vanadium$keepBudgeting, tick);
+			} else {
+				original.call(processor);
+			}
+			packetBudget.observeDrainDuration(System.nanoTime() - nowNs);
 			return;
 		}
 		long deadlineNs = nowNs + budgetNs;
+		long hardDeadlineNs = Math.max(deadlineNs, nowNs + FramePacketBudget.MAX_BUDGETED_SLICE_NS);
 		this.vanadium$taskDeadlineNs = deadlineNs;
-		boolean hasRemaining = budgeted.vanadium$processQueuedPacketsBudgeted(deadlineNs, this.vanadium$keepBudgeting, tick);
+		boolean hasRemaining = budgeted.vanadium$processQueuedPacketsBudgeted(deadlineNs, hardDeadlineNs, this.vanadium$keepBudgeting, tick);
+		long endNs = System.nanoTime();
+		packetBudget.observeDrainDuration(endNs - nowNs);
 		this.vanadium$packetsDeferredThisFrame = hasRemaining;
 		if (hasRemaining) {
-			packetBudget.observeDrainResult(true, System.nanoTime());
+			packetBudget.observeDrainResult(true, endNs);
+			if (tick) {
+				packetBudget.observeTickDeferred();
+			}
 		}
 	}
 
@@ -172,21 +193,34 @@ abstract class MinecraftTaskPacingMixin {
 		if (this.vanadium$packetsDeferredThisFrame) {
 			return;
 		}
+		boolean stallDiag = FrameStallDiagnostics.isEnabled();
 		if (ticksDue > 1 || (ticksDue == 1 && !frameBudget.sharingOptionalWork()) || !vanadium$canBudgetClientQueue() || this.vanadium$escalatedThisFrame) {
 			packetBudget.clearBacklog();
+			long diagStart = stallDiag ? System.nanoTime() : 0L;
 			original.call(instance);
+			if (diagStart != 0L) FrameStallDiagnostics.addTaskNs(System.nanoTime() - diagStart);
 			return;
 		}
-		BlockableEventLoopInvoker loop = (BlockableEventLoopInvoker) (Object) instance;
+		if (!((Object) instance instanceof BlockableEventLoopInvoker loop)) {
+			packetBudget.clearBacklog();
+			long diagStart = stallDiag ? System.nanoTime() : 0L;
+			original.call(instance);
+			if (diagStart != 0L) FrameStallDiagnostics.addTaskNs(System.nanoTime() - diagStart);
+			return;
+		}
 		boolean measure = frameBudget.sharingOptionalWork() && !loop.vanadium$pendingRunnables().isEmpty();
-		long start = measure ? System.nanoTime() : 0;
+		long start = (measure || stallDiag) ? System.nanoTime() : 0L;
 		try {
 			if (packetBudget.drainTasks(frameBudget, this.vanadium$taskDeadlineNs,
 					loop.vanadium$pendingRunnables(), this.vanadium$pollNextTask, this.vanadium$keepBudgeting)) {
 				original.call(instance);
 			}
 		} finally {
-			if (measure) frameBudget.chargeOptional(System.nanoTime() - start);
+			if (start != 0L) {
+				long elapsed = System.nanoTime() - start;
+				if (measure) frameBudget.chargeOptional(elapsed);
+				if (stallDiag) FrameStallDiagnostics.addTaskNs(elapsed);
+			}
 		}
 	}
 }

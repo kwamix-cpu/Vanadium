@@ -1,11 +1,13 @@
 package com.vanadium.mixin.client.gui;
 
 import com.vanadium.core.gui.TextDecorationRunMerger;
+import com.vanadium.mixin.ClientMixinIntrospection;
 import com.vanadium.render.gui.GuiFeatures;
 import com.vanadium.render.gui.PreparedTextCacheable;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.client.gui.font.TextRenderable;
+import net.minecraft.client.gui.font.glyphs.BakedSheetGlyph;
 import net.minecraft.client.gui.font.glyphs.EffectGlyph;
 import net.minecraft.network.chat.Style;
 import org.spongepowered.asm.mixin.Mixin;
@@ -35,6 +37,27 @@ abstract class FontPreparedTextBuilderMixin implements PreparedTextCacheable {
 	@Unique private TextRenderable vanadium$lastStrikethrough;
 	@Unique private TextRenderable vanadium$lastUnderline;
 	@Unique private boolean vanadium$hasObfuscated;
+	@Unique private EffectGlyph vanadium$bgGlyph;
+	@Unique private TextRenderable vanadium$bgEffect;
+	@Unique private float vanadium$bgMinX;
+	@Unique private float vanadium$bgMinY;
+	@Unique private float vanadium$bgMaxX;
+	@Unique private float vanadium$bgMaxY;
+	@Unique private int vanadium$bgColor;
+	@Unique private static volatile int vanadium$bakedSheetClean = -1;
+
+	@Unique
+	private static boolean vanadium$canCacheEffect(EffectGlyph glyph) {
+		if (glyph == null || glyph.getClass() != BakedSheetGlyph.class) {
+			return false;
+		}
+		int clean = vanadium$bakedSheetClean;
+		if (clean < 0) {
+			clean = ClientMixinIntrospection.hasForeignMethodHooks(BakedSheetGlyph.class) ? 0 : 1;
+			vanadium$bakedSheetClean = clean;
+		}
+		return clean == 1;
+	}
 
 	// Pass-through @ModifyVariable instead of @Inject: runs on every glyph, and an @Inject on this
 	// boolean method allocated a CallbackInfoReturnable per glyph. Descriptor is identical in 26.2 and 26.3.
@@ -57,6 +80,37 @@ abstract class FontPreparedTextBuilderMixin implements PreparedTextCacheable {
 	)
 	private ArrayList<?> vanadium$presizeGlyphList(Operation<ArrayList<?>> original) {
 		return new ArrayList<>(32);
+	}
+
+	@WrapOperation(
+		method = "visit(Lnet/minecraft/client/gui/Font$GlyphVisitor;)V",
+		at = @At(value = "INVOKE", target = CREATE_EFFECT)
+	)
+	private TextRenderable vanadium$cacheBackgroundEffect(
+		EffectGlyph glyph, float minX, float minY, float maxX, float maxY, float depth,
+		int color, int shadowColor, float shadowOffset, Operation<TextRenderable> original
+	) {
+		if (depth == -0.01f && shadowColor == 0 && shadowOffset == 0.0f && vanadium$canCacheEffect(glyph)) {
+			TextRenderable cached = vanadium$bgEffect;
+			if (cached != null && vanadium$bgGlyph == glyph
+					&& vanadium$bgMinX == minX && vanadium$bgMinY == minY
+					&& vanadium$bgMaxX == maxX && vanadium$bgMaxY == maxY
+					&& vanadium$bgColor == color) {
+				return cached;
+			}
+			TextRenderable created = original.call(glyph, minX, minY, maxX, maxY, depth, color, shadowColor, shadowOffset);
+			if (created instanceof Record) {
+				vanadium$bgGlyph = glyph;
+				vanadium$bgEffect = created;
+				vanadium$bgMinX = minX;
+				vanadium$bgMinY = minY;
+				vanadium$bgMaxX = maxX;
+				vanadium$bgMaxY = maxY;
+				vanadium$bgColor = color;
+			}
+			return created;
+		}
+		return original.call(glyph, minX, minY, maxX, maxY, depth, color, shadowColor, shadowOffset);
 	}
 
 	@WrapOperation(method = ACCEPT, at = @At(value = "INVOKE", target = CREATE_EFFECT, ordinal = 0))

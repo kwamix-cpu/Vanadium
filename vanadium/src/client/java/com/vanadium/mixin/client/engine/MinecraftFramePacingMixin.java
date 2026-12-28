@@ -1,6 +1,7 @@
 package com.vanadium.mixin.client.engine;
 
 import com.vanadium.render.pacing.VanadiumPacerRuntime;
+import com.vanadium.render.pacing.FrameStallDiagnostics;
 import com.vanadium.visuals.VisualsDiagnostics;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
@@ -21,6 +22,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class MinecraftFramePacingMixin {
 	@Unique private MouseHandler vanadium$pendingMouse;
 	@Unique private boolean vanadium$singleTick;
+	@Unique private long vanadium$tickStartNs;
 
 	@Inject(
 		method = "run",
@@ -53,7 +55,22 @@ abstract class MinecraftFramePacingMixin {
 
 	@Inject(method = "tick", at = @At("HEAD"))
 	private void vanadium$onGameTick(CallbackInfo ci) {
+		if (FrameStallDiagnostics.isEnabled()) {
+			vanadium$tickStartNs = System.nanoTime();
+			FrameStallDiagnostics.beginTick();
+		} else {
+			vanadium$tickStartNs = 0L;
+		}
 		VanadiumPacerRuntime.onGameTickRan();
+	}
+
+	@Inject(method = "tick", at = @At("RETURN"))
+	private void vanadium$onGameTickEnd(CallbackInfo ci) {
+		long start = vanadium$tickStartNs;
+		vanadium$tickStartNs = 0L;
+		if (start != 0L) {
+			FrameStallDiagnostics.endTick(System.nanoTime() - start);
+		}
 	}
 
 	@WrapWithCondition(method = "runTick", at = @At(value = "INVOKE",

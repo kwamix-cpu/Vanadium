@@ -1,6 +1,8 @@
 package com.vanadium.mixin.client.backend;
 
 import com.vanadium.render.backend.FrameGraphPool;
+import com.vanadium.render.backend.GlDxgiAsyncPresenter;
+import com.vanadium.render.pacing.FrameStallDiagnostics;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.mojang.blaze3d.framegraph.FrameGraphBuilder;
@@ -15,6 +17,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
@@ -29,6 +32,28 @@ abstract class FrameGraphResourcesMixin {
 	@Shadow @Final @Mutable private List<?> passes;
 
 	@Unique private boolean vanadium$graphPooled;
+	@Unique private long vanadium$passStart;
+
+	// Keep the timer on the builder so a nested graph cannot overwrite its parent's start.
+	@ModifyArg(method = "execute(Lcom/mojang/blaze3d/resource/GraphicsResourceAllocator;Lcom/mojang/blaze3d/framegraph/FrameGraphBuilder$Inspector;)V",
+		at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/framegraph/FrameGraphBuilder$Inspector;beforeExecutePass(Ljava/lang/String;)V"),
+		index = 0, require = 0)
+	private String vanadium$startPass(String name) {
+		vanadium$passStart = vanadium$graphPooled && FrameStallDiagnostics.isEnabled()
+			&& GlDxgiAsyncPresenter.ownsCurrentFrame() ? System.nanoTime() : 0L;
+		return name;
+	}
+
+	@ModifyArg(method = "execute(Lcom/mojang/blaze3d/resource/GraphicsResourceAllocator;Lcom/mojang/blaze3d/framegraph/FrameGraphBuilder$Inspector;)V",
+		at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/framegraph/FrameGraphBuilder$Inspector;afterExecutePass(Ljava/lang/String;)V"),
+		index = 0, require = 0)
+	private String vanadium$endPass(String name) {
+		if (vanadium$passStart != 0L) {
+			FrameStallDiagnostics.recordGraphPass(name, System.nanoTime() - vanadium$passStart);
+			vanadium$passStart = 0L;
+		}
+		return name;
+	}
 
 	@Redirect(method = "<init>", at = @At(value = "NEW", target = "()Ljava/util/ArrayList;"))
 	private ArrayList<?> vanadium$borrowGraphList() {

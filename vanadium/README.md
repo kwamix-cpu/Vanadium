@@ -19,6 +19,7 @@ Vanadium starts from Ephemera, which already does most of the above. These parts
 - **Name tags and other text in the world stay ready to draw.** Their letters are placed once and then only moved, also next to ImmediatelyFast, where Vanadium's text cache used to switch itself off. A mob's name is read about once a tick instead of every frame. This comes from Vantix, an older mod by the same author.
 - **The HUD keeps its last picture next to ImmediatelyFast and Gnetum.** It is laid out again at most once per screen refresh, and Vanadium leaves every frame alone in which Gnetum is still painting.
 - **No second Reflex.** The Max FPS setup now turns Reflex off, since it can hold frames back. Next to PolyReflex, which drives the same thing, Vanadium leaves it alone.
+- **Ephemera 1.14.0 underneath.** Everything Ephemera changed for Minecraft 26.2 since 1.13.3 is merged in, next to Vanadium's own parts. Where both kept name tags ready, Vanadium's version stays, because it also keeps the placed letters.
 - **Small engine speed-ups.** Mobs looking for a target compare distance before the costly line-of-sight test. Particles and client effects use a faster random generator, while the server and world generation keep vanilla's sequence. Composters reuse their slot lists, item data uses lighter maps, and equal names in identifiers share memory.
 - **Smooth-lighting strength works with Fabric API.** Fabric's renderer used to skip that setting for blocks.
 

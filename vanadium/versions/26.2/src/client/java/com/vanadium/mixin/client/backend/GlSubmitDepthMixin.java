@@ -2,6 +2,8 @@ package com.vanadium.mixin.client.backend;
 
 import com.vanadium.VanadiumCommon;
 import com.vanadium.core.render.SubmitDepth;
+import com.vanadium.render.backend.GlDxgiAsyncPresenter;
+import com.vanadium.render.backend.GlEncoderBridge;
 import com.vanadium.render.backend.GlRingDepth;
 import com.vanadium.render.pacing.VanadiumPacerRuntime;
 import org.lwjgl.opengl.GL33C;
@@ -32,7 +34,7 @@ abstract class GlSubmitDepthMixin {
 
 	@ModifyConstant(method = "<init>", constant = @Constant(intValue = 2, ordinal = 0))
 	private int vanadium$fenceSlots(int vanillaSlots) {
-		return GlRingDepth.slots();
+		return this instanceof GlEncoderBridge ? GlRingDepth.slots() : vanillaSlots;
 	}
 
 	@ModifyConstant(method = "currentSubmitSlot", constant = @Constant(longValue = 2L, ordinal = 0))
@@ -56,9 +58,12 @@ abstract class GlSubmitDepthMixin {
 			GL33C.glDeleteSync(stale);
 			ring[slot] = 0L;
 		}
-		int depth = SubmitDepth.select(VanadiumCommon.config().backendGlThroughputQueue,
-			VanadiumPacerRuntime.allowGlDeepQueue(), false);
-		vanadium$waitDepth = Math.min(depth, ring.length);
+		int desired = this instanceof GlEncoderBridge
+			? SubmitDepth.select(VanadiumCommon.config().backendGlThroughputQueue,
+				VanadiumPacerRuntime.allowGlDeepQueue(), false, GlDxgiAsyncPresenter.ownsCurrentFrame())
+			: SubmitDepth.VANILLA;
+		int ramped = SubmitDepth.ramp(vanadium$waitDepth, desired);
+		vanadium$waitDepth = Math.min(ramped, ring.length);
 		if (VANADIUM$BENCH && !vanadium$reportedScreenDepth && VanadiumPacerRuntime.allowGlDeepQueue()) {
 			var screen = net.minecraft.client.Minecraft.getInstance().gui.screen();
 			if (screen != null) {

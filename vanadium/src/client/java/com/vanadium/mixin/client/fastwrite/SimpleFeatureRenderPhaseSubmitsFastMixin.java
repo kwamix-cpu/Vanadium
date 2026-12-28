@@ -10,6 +10,8 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Redirect;
 
 /**
  * Eliminates per-frame {@code HashMap$ValueIterator} allocations in
@@ -25,6 +27,18 @@ abstract class SimpleFeatureRenderPhaseSubmitsFastMixin {
 	@Unique private boolean vanadium$hasBatched;
 	@Unique private ArrayList<Object> vanadium$batchKeys;
 	@Unique private ArrayList<List<SubmitNode>> vanadium$batchLists;
+	@Unique @SuppressWarnings("unchecked")
+	private final ArrayList<SubmitNode>[] vanadium$recycledBatchLists = new ArrayList[8];
+	@Unique private int vanadium$recycledCount;
+	@Unique private int vanadium$batchInitialCap = 64;
+
+	@Redirect(
+		method = "<init>",
+		at = @At(value = "NEW", target = "()Ljava/util/ArrayList;")
+	)
+	private static ArrayList<SubmitNode> vanadium$presizeUnbatchedList() {
+		return new ArrayList<>(64);
+	}
 
 	/**
 	 * @author Vanadium
@@ -40,7 +54,12 @@ abstract class SimpleFeatureRenderPhaseSubmitsFastMixin {
 		this.vanadium$hasBatched = true;
 		List<SubmitNode> list = this.batches.get(key);
 		if (list == null) {
-			list = new ArrayList<>();
+			if (this.vanadium$recycledCount > 0) {
+				list = this.vanadium$recycledBatchLists[--this.vanadium$recycledCount];
+				this.vanadium$recycledBatchLists[this.vanadium$recycledCount] = null;
+			} else {
+				list = new ArrayList<>(this.vanadium$batchInitialCap);
+			}
 			this.batches.put(key, list);
 			if (this.vanadium$batchKeys == null) {
 				this.vanadium$batchKeys = new ArrayList<>(4);
@@ -83,6 +102,9 @@ abstract class SimpleFeatureRenderPhaseSubmitsFastMixin {
 			List<SubmitNode> list = lists.get(i);
 			if (list.isEmpty()) {
 				this.batches.remove(keys.get(i));
+				if (list instanceof ArrayList<SubmitNode> al && this.vanadium$recycledCount < 8) {
+					this.vanadium$recycledBatchLists[this.vanadium$recycledCount++] = al;
+				}
 				int last = keys.size() - 1;
 				if (i != last) {
 					keys.set(i, keys.get(last));
@@ -91,6 +113,10 @@ abstract class SimpleFeatureRenderPhaseSubmitsFastMixin {
 				keys.remove(last);
 				lists.remove(last);
 			} else {
+				int sz = list.size();
+				if (sz > this.vanadium$batchInitialCap && sz <= 512) {
+					this.vanadium$batchInitialCap = sz;
+				}
 				list.clear();
 			}
 		}

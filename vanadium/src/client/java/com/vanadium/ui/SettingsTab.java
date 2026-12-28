@@ -311,6 +311,14 @@ enum SettingsTab {
 		}
 		r.add(raw);
 		r.add(resample);
+		r.add(toggle(c, "highPollingRateWarning").enabledWhen(() -> Win32DisplayRuntime.IS_WINDOWS));
+		r.add(new SettingRow.Stat("vanadium.stat.mousePollingRate", () -> {
+			int hz = com.vanadium.platform.PollingRateService.displayedHz();
+			return hz > 0
+				? text("vanadium.stat.mousePollingRate.value", String.format(Locale.ROOT, "%,d", hz))
+				: text("vanadium.stat.mousePollingRate.idle");
+		}, () -> com.vanadium.platform.PollingRateService.displayedHz() > 0 ? colors.text : colors.secondary)
+			.hintWhen(() -> Component.translatable("vanadium.stat.mousePollingRate.hint")));
 	}
 
 	private static void gui(List<SettingRow> r, VanadiumConfig c, VanillaVideoOptions vanilla) {
@@ -387,7 +395,7 @@ enum SettingsTab {
 		toggles(r, c, "memoryCompactBlockStates", "memoryFreeSpriteMipmaps", "memoryDeduplicateShapes",
 			"memoryDeduplicateModels", "memoryLeakGuard", "memoryTrimNativeBuffers");
 		r.add(new SettingRow.Header("vanadium.section.loading"));
-		toggles(r, c, "loadingParallelStartup", "loadingNonBlockingReload", "loadingSkipTitleFade",
+		toggles(r, c, "loadingNonBlockingReload", "loadingSkipTitleFade",
 			"loadingSkipLevelLoadDelay", "loadingFastIpPing");
 		r.add(new SettingRow.Header("vanadium.section.storage"));
 		toggles(r, c, "engineParallelChunkLoading", "engineSkipUnchangedChunkSaves");
@@ -423,6 +431,12 @@ enum SettingsTab {
 	private static void visuals(List<SettingRow> r, VanadiumConfig c, VanillaVideoOptions vanilla) {
 		r.add(new SettingRow.Header("vanadium.section.preset"));
 		vanilla.add(r, vanilla.options.graphicsPreset());
+		if (com.vanadium.visuals.IrisCompatService.INSTANCE
+				.hasShaderMenu(RenderPlatform.deviceBackendName())) {
+			r.add(new SettingRow.Action("irisShaders", host -> {
+				if (host instanceof VanadiumSettingsScreen screen) screen.openShaderPacks();
+			}));
+		}
 		r.add(new SettingRow.Action("jumpQuality", host -> host.jump(QUALITY, "")));
 		r.add(new SettingRow.Header("vanadium.section.camera"));
 		vanilla.camera(r);

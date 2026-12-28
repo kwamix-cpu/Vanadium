@@ -33,7 +33,7 @@ abstract class EntityRenderStateShadowPoolMixin implements ShadowPiecesListPool.
 			this.vanadium$shadowListPooled = true;
 			return ShadowPiecesListPool.borrow();
 		}
-		return new ArrayList<>();
+		return new ArrayList<>(16);
 	}
 
 	@Override

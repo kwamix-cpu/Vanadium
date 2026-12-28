@@ -1,5 +1,6 @@
 package com.vanadium.mixin.client.terrain;
 
+import com.vanadium.core.render.SubmitDepth;
 import com.vanadium.render.backend.UniformTransformSnapshot;
 import com.vanadium.render.backend.VulkanPersistentWriteAccess;
 import com.vanadium.render.terrain.CountedUniformStorage;
@@ -42,8 +43,8 @@ abstract class CountedUniformStorageMixin implements CountedUniformStorage {
 	@Shadow private DynamicUniformStorage.DynamicUniform lastUniform;
 	@Shadow private void resizeBuffers(int size) { throw new AssertionError(); }
 
-	// MappableRingBufferDepthMixin can give the uniform ring a fourth buffer.
-	@Unique private static final int VANADIUM$RING_SLOTS = 4;
+	// MappableRingBufferDepthMixin expands the uniform ring to SubmitDepth.MAX + 1 buffers.
+	@Unique private static final int VANADIUM$RING_SLOTS = SubmitDepth.MAX + 1;
 	@Unique private static final int VANADIUM$MAX_CACHED_BLOCKS = 1024;
 	@Unique private final GpuBuffer[] vanadium$sliceBuffers = new GpuBuffer[VANADIUM$RING_SLOTS];
 	@Unique private final GpuBufferSlice[][] vanadium$sliceTables = new GpuBufferSlice[VANADIUM$RING_SLOTS][];

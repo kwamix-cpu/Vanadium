@@ -14,6 +14,20 @@ import static org.junit.jupiter.api.Assertions.*;
 
 final class ConfigStoreTest {
 	@Test
+	void dualQueuePresentationRequiresOptInAndKeepsExistingChoices(@TempDir Path dir) throws Exception {
+		Path path = dir.resolve("vanadium.json");
+		ConfigStore store = new ConfigStore(path);
+		assertFalse(store.load().backendVulkanDualQueuePresent);
+		Files.writeString(path, "{}");
+		VanadiumConfig config = store.load();
+		assertFalse(config.backendVulkanDualQueuePresent);
+		assertTrue(config.windowsBufferedRawMouseInput);
+		config.backendVulkanDualQueuePresent = true;
+		store.save(config);
+		assertTrue(store.load().backendVulkanDualQueuePresent);
+	}
+
+	@Test
 	void removedOptionsAreIgnoredAndDroppedOnSave(@TempDir Path dir) throws Exception {
 		Path path = dir.resolve("vanadium.json");
 		Files.writeString(path, """
@@ -105,6 +119,25 @@ final class ConfigStoreTest {
 		assertEquals(VanadiumConfig.VulkanLowLatencyMode.REFLEX, store.load().backendVulkanLowLatency, "the player's own choice stays");
 		Files.writeString(file, "{\"schemaVersion\":1,\"setupGoal\":\"BALANCED\"}", StandardCharsets.UTF_8);
 		assertEquals(VanadiumConfig.VulkanLowLatencyMode.REFLEX, store.load().backendVulkanLowLatency);
+	}
+
+	@Test
+	void mailboxRecoveryDoesNotOverwritePlayerPreference(@TempDir Path dir) {
+		var store = new ConfigStore(dir.resolve("vanadium.json"));
+		var config = store.load();
+		config.disableMailboxForSession();
+		config.extendedFpsLimit = 237;
+		store.save(config);
+		assertFalse(config.backendVulkanMailboxUncapped);
+		assertTrue(store.load().backendVulkanMailboxUncapped);
+		assertEquals(237, store.load().extendedFpsLimit);
+
+		config.backendVulkanMailboxUncapped = true;
+		config.confirmMailboxChoice();
+		config.backendVulkanMailboxUncapped = false;
+		config.disableMailboxForSession();
+		store.save(config);
+		assertFalse(store.load().backendVulkanMailboxUncapped);
 	}
 
 	@Test

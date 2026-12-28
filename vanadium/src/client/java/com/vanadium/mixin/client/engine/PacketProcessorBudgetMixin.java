@@ -1,21 +1,14 @@
 package com.vanadium.mixin.client.engine;
 
 import com.vanadium.core.pacing.FramePacketBudget;
+import com.vanadium.render.pacing.FrameStallDiagnostics;
+import com.vanadium.render.pacing.PacketBudgetClassifier;
 import com.vanadium.render.pacing.PacketProcessorBudgetAccess;
-import java.lang.invoke.MethodHandle;
-import java.lang.invoke.MethodHandles;
-import java.lang.invoke.MethodType;
 import java.util.Queue;
 import java.util.function.BooleanSupplier;
 import net.minecraft.network.PacketProcessor;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
-import net.minecraft.network.protocol.game.ClientboundChunkBatchFinishedPacket;
-import net.minecraft.network.protocol.game.ClientboundChunksBiomesPacket;
+import net.minecraft.network.protocol.BundlePacket;
 import net.minecraft.network.protocol.game.ClientboundForgetLevelChunkPacket;
-import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
-import net.minecraft.network.protocol.game.ClientboundLightUpdatePacket;
-import net.minecraft.network.protocol.game.ClientboundSectionBlocksUpdatePacket;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -25,6 +18,10 @@ import org.spongepowered.asm.mixin.Unique;
  * Adds a frame-budgeted FIFO drain method to {@link PacketProcessor} for client {@code runTick}
  * callers while leaving vanilla {@link PacketProcessor#processQueuedPackets()} completely
  * untouched for the integrated/dedicated server thread and all non-gameplay callers.
+ *
+ * <p>Uses the remappable {@link PacketProcessorEntryAccess} mixin instead of reflective Mojang
+ * names so budgeting remains active in intermediary-remapped production jars (e.g. 1.21.11) and
+ * degrades cleanly to vanilla drain if the companion mixin did not apply.
  *
  * <p>After the deadline, yield at chunk boundaries. On a simulation tick finish the contiguous
  * gameplay batch. Between ticks, also yield before spawning another entity and limit the tail
@@ -37,64 +34,11 @@ abstract class PacketProcessorBudgetMixin implements PacketProcessorBudgetAccess
 	@Shadow public abstract void processQueuedPackets();
 
 	@Unique
-	private static final MethodHandle VANADIUM$HANDLE = vanadium$resolveHandle();
-	@Unique
-	private static final MethodHandle VANADIUM$PACKET = vanadium$resolvePacketGetter();
-
-	@Unique
-	private static MethodHandle vanadium$resolveHandle() {
-		try {
-			Class<?> entryClass = Class.forName("net.minecraft.network.PacketProcessor$ListenerAndPacket");
-			MethodHandles.Lookup lookup = MethodHandles.privateLookupIn(entryClass, MethodHandles.lookup());
-			MethodHandle mh = lookup.findVirtual(entryClass, "handle", MethodType.methodType(void.class));
-			return mh.asType(MethodType.methodType(void.class, Object.class));
-		} catch (Throwable t) {
-			return null;
-		}
-	}
-
-	@Unique
-	private static MethodHandle vanadium$resolvePacketGetter() {
-		try {
-			Class<?> entryClass = Class.forName("net.minecraft.network.PacketProcessor$ListenerAndPacket");
-			MethodHandles.Lookup lookup = MethodHandles.privateLookupIn(entryClass, MethodHandles.lookup());
-			MethodHandle mh = lookup.findVirtual(entryClass, "packet", MethodType.methodType(Packet.class));
-			return mh.asType(MethodType.methodType(Object.class, Object.class));
-		} catch (Throwable t) {
-			return null;
-		}
-	}
-
-	@Unique private static final int VANADIUM$PKT_LIGHT = 0;
-	@Unique private static final int VANADIUM$PKT_HEAVY = 1;
-	@Unique private static final int VANADIUM$PKT_EXEMPT = 2;
-
-	@Unique
 	private static int vanadium$classifyPacket(Object entry, boolean tick) {
-		MethodHandle getter = VANADIUM$PACKET;
-		if (getter == null || entry == null) {
-			return VANADIUM$PKT_HEAVY;
+		if (!(entry instanceof PacketProcessorEntryAccess access)) {
+			return PacketBudgetClassifier.PKT_HEAVY;
 		}
-		Object packet;
-		try {
-			packet = getter.invokeExact(entry);
-		} catch (Throwable t) {
-			return VANADIUM$PKT_HEAVY;
-		}
-		// Never defer an immediately-ready chunk batch terminator past the frame boundary:
-		// acknowledging it promptly prevents artificial inflation of server chunk-batch timing
-		// while preserving strict FIFO ordering.
-		if (packet instanceof ClientboundChunkBatchFinishedPacket) {
-			return VANADIUM$PKT_EXEMPT;
-		}
-		// Spawn waves are expensive, but retain vanilla entity ordering on simulation ticks.
-		boolean heavy = (!tick && packet instanceof ClientboundAddEntityPacket)
-			|| packet instanceof ClientboundLevelChunkWithLightPacket
-			|| packet instanceof ClientboundLightUpdatePacket
-			|| packet instanceof ClientboundForgetLevelChunkPacket
-			|| packet instanceof ClientboundChunksBiomesPacket
-			|| packet instanceof ClientboundSectionBlocksUpdatePacket;
-		return heavy ? VANADIUM$PKT_HEAVY : VANADIUM$PKT_LIGHT;
+		return PacketBudgetClassifier.classify(access.vanadium$packet(), tick);
 	}
 
 	@Override
@@ -102,11 +46,55 @@ abstract class PacketProcessorBudgetMixin implements PacketProcessorBudgetAccess
 		return !this.closed && !this.packetsToBeHandled.isEmpty();
 	}
 
-	@Override
-	public boolean vanadium$processQueuedPacketsBudgeted(long deadlineNs, BooleanSupplier keepBudgeting, boolean tick) {
-		MethodHandle handle = VANADIUM$HANDLE;
-		if (handle == null || deadlineNs == Long.MAX_VALUE) {
+	@Unique
+	private static void vanadium$handleTracked(PacketProcessorEntryAccess access) {
+		var packet = access.vanadium$packet();
+		boolean bundle = packet instanceof BundlePacket<?>;
+		if (bundle) FrameStallDiagnostics.beginBundle();
+		try {
+			long startNs = System.nanoTime();
+			access.vanadium$handle();
+			long elapsed = System.nanoTime() - startNs;
+			if (packet instanceof ClientboundForgetLevelChunkPacket) {
+				FrameStallDiagnostics.addChunkUnloadNs(elapsed);
+			}
+			if (elapsed >= 2_000_000L) FrameStallDiagnostics.recordSlowPacket(elapsed, packet);
+		} finally {
+			if (bundle) FrameStallDiagnostics.endBundle();
+		}
+	}
+
+	@Unique
+	private void vanadium$drainUnboundedTracked(boolean trackSlowPkt) {
+		if (!trackSlowPkt) {
 			this.processQueuedPackets();
+			return;
+		}
+		if (this.closed) {
+			return;
+		}
+		while (!this.packetsToBeHandled.isEmpty()) {
+			Object peeked = this.packetsToBeHandled.peek();
+			if (peeked == null) {
+				return;
+			}
+			if (!(peeked instanceof PacketProcessorEntryAccess)) {
+				this.processQueuedPackets();
+				return;
+			}
+			Object entry = this.packetsToBeHandled.poll();
+			if (entry == null) {
+				return;
+			}
+			vanadium$handleTracked((PacketProcessorEntryAccess) entry);
+		}
+	}
+
+	@Override
+	public boolean vanadium$processQueuedPacketsBudgeted(long deadlineNs, long hardDeadlineNs, BooleanSupplier keepBudgeting, boolean tick) {
+		boolean trackSlowPkt = FrameStallDiagnostics.isEnabled();
+		if (deadlineNs == Long.MAX_VALUE) {
+			this.vanadium$drainUnboundedTracked(trackSlowPkt);
 			return false;
 		}
 		if (this.closed || this.packetsToBeHandled.isEmpty()) {
@@ -114,28 +102,37 @@ abstract class PacketProcessorBudgetMixin implements PacketProcessorBudgetAccess
 		}
 		int gameplayTailPackets = 0;
 		while (!this.closed) {
+			Object peeked = this.packetsToBeHandled.peek();
+			if (peeked == null) {
+				return false;
+			}
+			// Guard before polling: if the companion accessor mixin did not apply or a foreign
+			// entry was queued, fall back to vanilla processQueuedPackets() without dropping it.
+			if (!(peeked instanceof PacketProcessorEntryAccess)) {
+				this.processQueuedPackets();
+				return false;
+			}
 			Object entry = this.packetsToBeHandled.poll();
 			if (entry == null) {
 				return false;
 			}
-			try {
-				handle.invokeExact(entry);
-			} catch (RuntimeException | Error e) {
-				throw e;
-			} catch (Throwable t) {
-				throw new RuntimeException(t);
+			PacketProcessorEntryAccess access = (PacketProcessorEntryAccess) entry;
+			if (trackSlowPkt) {
+				vanadium$handleTracked(access);
+			} else {
+				access.vanadium$handle();
 			}
 			if (this.closed || this.packetsToBeHandled.isEmpty()) {
 				return false;
 			}
 			// If a packet handler disconnected, opened a loading/pause screen, or started a reload,
-			// switch to vanilla unbounded drain immediately so teardown/loading never stalls.
+			// switch to unbounded drain immediately so teardown/loading never stalls.
 			if (!keepBudgeting.getAsBoolean()) {
-				this.processQueuedPackets();
+				this.vanadium$drainUnboundedTracked(trackSlowPkt);
 				return false;
 			}
-			// Enforce the shared deadline (which includes packet #1's cost) before polling packet #2;
-			// quiet frames with 0 or 1 packet never read System.nanoTime() here.
+			// Enforce the shared deadline using a fresh timestamp after packet handling and callback checks;
+			// quiet frames with 0 or 1 packet never reach this check.
 			long nowNs = System.nanoTime();
 			if (nowNs >= deadlineNs) {
 				Object next = this.packetsToBeHandled.peek();
@@ -143,8 +140,9 @@ abstract class PacketProcessorBudgetMixin implements PacketProcessorBudgetAccess
 					return false;
 				}
 				int kind = vanadium$classifyPacket(next, tick);
-				if (kind != VANADIUM$PKT_EXEMPT
-					&& FramePacketBudget.shouldYieldAtDeadline(kind == VANADIUM$PKT_HEAVY, gameplayTailPackets, nowNs, deadlineNs, tick)) {
+				if (kind != PacketBudgetClassifier.PKT_EXEMPT
+					&& FramePacketBudget.shouldYieldAtDeadline(
+						kind == PacketBudgetClassifier.PKT_HEAVY, gameplayTailPackets, nowNs, deadlineNs, hardDeadlineNs, tick)) {
 					return !this.closed && !this.packetsToBeHandled.isEmpty();
 				}
 				gameplayTailPackets++;

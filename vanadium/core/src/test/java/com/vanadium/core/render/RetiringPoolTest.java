@@ -41,6 +41,26 @@ final class RetiringPoolTest {
 	}
 
 	@Test
+	void deviceCloseReleasesBothFreeAndPendingSlotsWithoutWaiting() {
+		var pool = pool(2);
+		Slot free = new Slot(64);
+		Slot pending = new Slot(128);
+		pending.fence = Long.MAX_VALUE;
+		pool.created();
+		pool.created();
+		pool.retire(free);
+		pool.retire(pending);
+		pool.poll();
+		assertEquals(1, pool.busy());
+		assertEquals(1, pool.freeCount());
+		pool.enqueueForDeviceClose();
+		assertTrue(free.destroyed);
+		assertTrue(pending.destroyed);
+		assertEquals(0, pool.live());
+		assertNull(pool.acquire(s -> true));
+	}
+
+	@Test
 	void slotIsReusedOnlyAfterItsFenceSignals() {
 		RetiringPool<Slot> pool = pool(4);
 		assertNull(pool.acquire(s -> true));
@@ -129,5 +149,28 @@ final class RetiringPoolTest {
 		assertTrue(free.destroyed);
 		assertFalse(busy.destroyed);
 		assertEquals(1, pool.live());
+	}
+
+	@Test
+	void bestFitPrefersLeastWasteAndRecentTies() {
+		RetiringPool<Slot> pool = pool(4);
+		Slot oldestMid = new Slot(128);
+		Slot newestMid = new Slot(128);
+		Slot large = new Slot(256);
+		Slot exact = new Slot(64);
+		for (Slot slot : List.of(oldestMid, newestMid, large)) {
+			pool.created();
+			pool.retire(slot);
+			pool.poll();
+		}
+		assertSame(newestMid, pool.acquire(s -> s.size >= 64, s -> s.size - 64L),
+			"Smallest waste beats LIFO large slot; ties prefer most recently recycled");
+		assertSame(oldestMid, pool.acquire(s -> s.size >= 64, s -> s.size - 64L));
+		pool.created();
+		pool.retire(exact);
+		assertSame(exact, pool.acquire(s -> s.size >= 64, s -> s.size - 64L),
+			"Zero waste returns exact fit immediately");
+		assertSame(large, pool.acquire(s -> s.size >= 64, null),
+			"Null waste keeps first-fit behavior");
 	}
 }

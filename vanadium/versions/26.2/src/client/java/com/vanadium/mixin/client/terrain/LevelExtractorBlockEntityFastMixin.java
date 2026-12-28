@@ -5,6 +5,7 @@ import com.vanadium.render.culling.RenderStatePool;
 import com.vanadium.core.diagnostics.MixinHealth;
 import com.vanadium.render.culling.DormantBlockEntityFilter;
 import com.vanadium.render.instancing.StillModels;
+import com.vanadium.render.pacing.FrameStallDiagnostics;
 import com.vanadium.render.terrain.SectionMeshSwapHook;
 import com.vanadium.render.terrain.TerrainTopology;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
@@ -133,16 +134,18 @@ public abstract class LevelExtractorBlockEntityFastMixin {
 		}
 		// This replacement skips the vanilla body's HEAD/RETURN injections.
 		still.begin(camera.position(), partialTick, this.level.getGameTime());
+		long start = FrameStallDiagnostics.isEnabled() ? System.nanoTime() : 0L;
 		RenderStatePool.beginBlockEntityExtract();
 		try {
-			vanadium$extractPooledBlockEntities(camera, partialTick, levelRenderState);
+			vanadium$extractPooledBlockEntities(camera, partialTick, levelRenderState, still);
 		} finally {
 			RenderStatePool.endBlockEntityExtract();
+			if (start != 0L) FrameStallDiagnostics.addBlockEntityExtractNs(System.nanoTime() - start);
 		}
 	}
 
 	@Unique
-	private void vanadium$extractPooledBlockEntities(Camera camera, float partialTick, LevelRenderState levelRenderState) {
+	private void vanadium$extractPooledBlockEntities(Camera camera, float partialTick, LevelRenderState levelRenderState, StillModels.Frame still) {
 		Vec3 camPos = camera.position();
 		double camX = camPos.x();
 		double camY = camPos.y();
@@ -168,7 +171,7 @@ public abstract class LevelExtractorBlockEntityFastMixin {
 					SectionRenderDispatcher.RenderSection section = (SectionRenderDispatcher.RenderSection) elements[i];
 					now = vanadium$extractSectionBlockEntities(
 						section, true, now, camX, camY, camZ, partialTick,
-						dispatcher, levelRenderState, destruction, hasDestruction
+						dispatcher, levelRenderState, still, destruction, hasDestruction
 					);
 				}
 			} else {
@@ -256,7 +259,7 @@ public abstract class LevelExtractorBlockEntityFastMixin {
 					for (int k = 0; k < cnt; k++) {
 						now = vanadium$extractSectionBlockEntities(
 							cached[k], true, now, camX, camY, camZ, partialTick,
-							dispatcher, levelRenderState, destruction, hasDestruction
+							dispatcher, levelRenderState, still, destruction, hasDestruction
 						);
 					}
 				} else {
@@ -264,7 +267,7 @@ public abstract class LevelExtractorBlockEntityFastMixin {
 						SectionRenderDispatcher.RenderSection section = (SectionRenderDispatcher.RenderSection) elements[i];
 						now = vanadium$extractSectionBlockEntities(
 							section, true, now, camX, camY, camZ, partialTick,
-							dispatcher, levelRenderState, destruction, hasDestruction
+							dispatcher, levelRenderState, still, destruction, hasDestruction
 						);
 					}
 				}
@@ -275,7 +278,7 @@ public abstract class LevelExtractorBlockEntityFastMixin {
 				SectionRenderDispatcher.RenderSection section = (SectionRenderDispatcher.RenderSection) elements[i];
 				now = vanadium$extractSectionBlockEntities(
 					section, useHook, now, camX, camY, camZ, partialTick,
-					dispatcher, levelRenderState, destruction, hasDestruction
+					dispatcher, levelRenderState, still, destruction, hasDestruction
 				);
 			}
 		}
@@ -308,6 +311,7 @@ public abstract class LevelExtractorBlockEntityFastMixin {
 		float partialTick,
 		BlockEntityRenderDispatcher dispatcher,
 		LevelRenderState levelRenderState,
+		StillModels.Frame still,
 		Long2ObjectMap<SortedSet<BlockDestructionProgress>> destruction,
 		boolean hasDestruction
 	) {
@@ -345,7 +349,6 @@ public abstract class LevelExtractorBlockEntityFastMixin {
 			}
 		}
 		List<BlockEntityRenderState> outStates = levelRenderState.blockEntityRenderStates;
-		StillModels.Frame still = StillModels.frame(levelRenderState);
 		for (int j = 0; j < beCount; j++) {
 			BlockEntity blockEntity = blockEntities.get(j);
 			if (!(hasDestruction && destruction.containsKey(blockEntity.getBlockPos().asLong())) && still.takes(blockEntity)

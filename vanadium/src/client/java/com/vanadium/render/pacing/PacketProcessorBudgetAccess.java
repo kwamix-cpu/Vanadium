@@ -14,5 +14,13 @@ public interface PacketProcessorBudgetAccess {
 	 *
 	 * @return {@code true} if packets remain queued after the deadline expired
 	 */
-	boolean vanadium$processQueuedPacketsBudgeted(long deadlineNs, BooleanSupplier keepBudgeting, boolean tick);
+	default boolean vanadium$processQueuedPacketsBudgeted(long deadlineNs, BooleanSupplier keepBudgeting, boolean tick) {
+		long extra = tick
+			? com.vanadium.core.pacing.FramePacketBudget.TICK_GAMEPLAY_TAIL_EXTRA_NS
+			: com.vanadium.core.pacing.FramePacketBudget.GAMEPLAY_TAIL_EXTRA_NS;
+		long hardDeadlineNs = deadlineNs <= Long.MAX_VALUE - extra ? deadlineNs + extra : Long.MAX_VALUE;
+		return vanadium$processQueuedPacketsBudgeted(deadlineNs, hardDeadlineNs, keepBudgeting, tick);
+	}
+
+	boolean vanadium$processQueuedPacketsBudgeted(long deadlineNs, long hardDeadlineNs, BooleanSupplier keepBudgeting, boolean tick);
 }

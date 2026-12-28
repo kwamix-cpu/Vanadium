@@ -1,5 +1,6 @@
 package com.vanadium.render.culling;
 
+import com.vanadium.visuals.IrisCompatService;
 import com.vanadium.core.config.VanadiumConfig;
 import com.vanadium.core.culling.DrawDistancePolicy;
 import com.vanadium.core.pacing.FrameConductor;
@@ -108,7 +109,8 @@ public final class DrawDistanceLimits {
 			&& (entity instanceof Display display ? hides(display, distanceSq, limit)
 				: DrawDistancePolicy.hides(distanceSq, limit, size(entity)))
 			// Also covers the outlines a spectator turns on.
-			&& !Minecraft.getInstance().shouldEntityAppearGlowing(entity);
+			&& !Minecraft.getInstance().shouldEntityAppearGlowing(entity)
+			&& !IrisCompatService.INSTANCE.renderingShadowPass();
 	}
 
 	/** Zero for everything that must always be drawn. */
@@ -164,12 +166,14 @@ public final class DrawDistanceLimits {
 		if (!active) return false;
 		BlockPos at = entity.getBlockPos();
 		double dx = at.getX() + .5 - camX, dy = at.getY() + .5 - camY, dz = at.getZ() + .5 - camZ;
-		return dx * dx + dy * dy + dz * dz > (double) blockEntities * blockEntities;
+		return dx * dx + dy * dy + dz * dz > (double) blockEntities * blockEntities
+			&& !IrisCompatService.INSTANCE.renderingShadowPass();
 	}
 
 	/** {@code pose} is relative to the camera. */
 	public static boolean hidesSignText(Matrix4f pose) {
-		return active && pose.m30() * pose.m30() + pose.m31() * pose.m31() + pose.m32() * pose.m32() > signTextSq;
+		return active && pose.m30() * pose.m30() + pose.m31() * pose.m31() + pose.m32() * pose.m32() > signTextSq
+			&& !IrisCompatService.INSTANCE.renderingShadowPass();
 	}
 
 	public static double nameTagDistance(double vanilla) {

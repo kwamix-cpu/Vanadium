@@ -2,6 +2,7 @@ package com.vanadium.mixin.client.culling;
 
 import com.vanadium.VanadiumCommon;
 import com.vanadium.render.culling.FastShadowCache;
+import com.vanadium.visuals.IrisCompatService;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
@@ -36,7 +37,8 @@ public abstract class ShadowGroundCacheMixin<S extends EntityRenderState> {
     @Overwrite
     private void extractShadow(S state, Minecraft minecraft, Level level) {
         state.shadowPieces.clear();
-        if (minecraft.options.entityShadows().get() && !state.isInvisible) {
+        if (minecraft.options.entityShadows().get() && !state.isInvisible
+                && !IrisCompatService.INSTANCE.suppressesVanillaEntityShadows()) {
             float shadowRadius = Math.min(this.getShadowRadius(state), 32.0f);
             state.shadowRadius = shadowRadius;
             if (shadowRadius > 0.0f) {

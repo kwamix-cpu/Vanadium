@@ -24,7 +24,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * wall-clock idle eviction amortized to at most one idle close per frame (while enforcing hard
  * count and byte caps immediately) to avoid periodic GPU buffer destruction spikes.
  *
- * <p>Timestamps are stored in a flat 4-entry parallel array matching {@code VANADIUM$MAX_IDLE_BUFFERS}
+ * <p>Timestamps are stored in flat parallel arrays sized for the small-buffer reserve
  * instead of a hash map, eliminating per-take {@code System.identityHashCode} and {@code shiftKeys}
  * overhead on every frame.
  */
@@ -32,6 +32,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class StagedVertexBufferPoolMixin {
 	@Unique private static final int VANADIUM$MAX_IDLE_BUFFERS = 4;
 	@Unique private static final long VANADIUM$MAX_IDLE_BYTES = 16L * 1024L * 1024L;
+	// Shared staging and vertex buffers can retire in groups of eight on OpenGL.
+	// Cutting them back to four forces repeated driver allocations on the next burst.
+	@Unique private static final int VANADIUM$SMALL_POOL_COUNT = 8;
+	@Unique private static final long VANADIUM$SMALL_POOL_BYTES = 2L * 1024L * 1024L;
+	// Vanilla rounds requests up to 256 KiB and accepts up to four times that rounded size.
+	@Unique private static final long VANADIUM$FITS_SMALLEST_REQUEST = 4L * 256L * 1024L;
 	@Unique private static final long VANADIUM$IDLE_EVICT_NS = 10_000_000_000L;
 	@Unique private static final int VANADIUM$MAX_RECYCLE_LISTS = 4;
 	@Unique private static final int VANADIUM$MAX_RETAINED_LIST_SIZE = 16;
@@ -45,6 +51,7 @@ abstract class StagedVertexBufferPoolMixin {
 	@Unique @SuppressWarnings("unchecked")
 	private final ArrayList<GpuBuffer>[] vanadium$recycleListPool = new ArrayList[VANADIUM$MAX_RECYCLE_LISTS];
 	@Unique private int vanadium$recycleListPoolSize;
+	@Unique private final long[] vanadium$smallReserveProbe = new long[VANADIUM$MAX_IDLE_BUFFERS + 1];
 
 	@Unique
 	private long vanadium$getIdleSince(GpuBuffer buf) {
@@ -64,8 +71,8 @@ abstract class StagedVertexBufferPoolMixin {
 		long[] times = this.vanadium$idleSince;
 		int count = this.vanadium$idleCount;
 		if (bufs == null) {
-			bufs = this.vanadium$idleBufs = new GpuBuffer[VANADIUM$MAX_IDLE_BUFFERS + 2];
-			times = this.vanadium$idleSince = new long[VANADIUM$MAX_IDLE_BUFFERS + 2];
+			bufs = this.vanadium$idleBufs = new GpuBuffer[VANADIUM$SMALL_POOL_COUNT + 2];
+			times = this.vanadium$idleSince = new long[VANADIUM$SMALL_POOL_COUNT + 2];
 		} else if (count == bufs.length) {
 			int next = bufs.length * 2;
 			bufs = this.vanadium$idleBufs = Arrays.copyOf(bufs, next);
@@ -191,7 +198,13 @@ abstract class StagedVertexBufferPoolMixin {
 			vanadium$clearIdle();
 			return true;
 		}
-		long now = System.nanoTime();
+		vanadium$trimIdleBuffers(avail, System.nanoTime());
+		// Tell vanilla the remaining available list needs no unconditional close+clear.
+		return true;
+	}
+
+	@Unique
+	void vanadium$trimIdleBuffers(List<GpuBuffer> avail, long now) {
 		if (now == Long.MIN_VALUE) {
 			now = Long.MIN_VALUE + 1L;
 		}
@@ -221,8 +234,10 @@ abstract class StagedVertexBufferPoolMixin {
 			totalBytes -= expired.size();
 			expired.close();
 		}
-		// 3. Enforce hard count and byte caps immediately, evicting oldest (largest on tie) first.
-		while (avail.size() > VANADIUM$MAX_IDLE_BUFFERS || (totalBytes > VANADIUM$MAX_IDLE_BYTES && !avail.isEmpty())) {
+		// 3. Enforce hard caps immediately, starting with the oldest (largest on a tie).
+		while (avail.size() > VANADIUM$SMALL_POOL_COUNT
+				|| (avail.size() > VANADIUM$MAX_IDLE_BUFFERS && totalBytes > VANADIUM$SMALL_POOL_BYTES)
+				|| (totalBytes > VANADIUM$MAX_IDLE_BYTES && !avail.isEmpty())) {
 			int victim = 0;
 			GpuBuffer vBuf = avail.get(0);
 			long vAge = now - vanadium$getIdleSince(vBuf);
@@ -238,13 +253,70 @@ abstract class StagedVertexBufferPoolMixin {
 					vSize = cSize;
 				}
 			}
+			// At the count cap only, a larger buffer in the first four size classes can
+			// handle every request a smaller one can. Keep it for the next burst instead
+			// of recreating it — unless dropping it preserves a >4-buffer small reserve
+			// within 2 MiB. Never extend its idle deadline or exceed the byte cap.
+			if (totalBytes <= VANADIUM$MAX_IDLE_BYTES && vSize <= VANADIUM$FITS_SMALLEST_REQUEST
+					&& !vanadium$preservesSmallReserve(avail, victim)) {
+				for (int i = 0, n = avail.size(); i < n; i++) {
+					GpuBuffer candidate = avail.get(i);
+					long cSize = candidate.size();
+					long cAge = now - vanadium$getIdleSince(candidate);
+					if (cSize < vSize || (cSize == vSize && cAge > vAge)) {
+						victim = i;
+						vBuf = candidate;
+						vAge = cAge;
+						vSize = cSize;
+					}
+				}
+			}
 			avail.remove(victim);
 			vanadium$removeIdle(vBuf);
 			totalBytes -= vSize;
 			vBuf.close();
 		}
-		// Tell vanilla the remaining available list needs no unconditional close+clear.
-		return true;
+	}
+
+	@Unique
+	private boolean vanadium$preservesSmallReserve(List<GpuBuffer> avail, int excludedVictim) {
+		long[] smallest = this.vanadium$smallReserveProbe;
+		int need = smallest.length;
+		int found = 0;
+		int maxIdx = 0;
+		long maxVal = -1L;
+		for (int i = 0, n = avail.size(); i < n; i++) {
+			if (i == excludedVictim) {
+				continue;
+			}
+			long size = avail.get(i).size();
+			if (found < need) {
+				smallest[found] = size;
+				if (size > maxVal) {
+					maxVal = size;
+					maxIdx = found;
+				}
+				found++;
+			} else if (size < maxVal) {
+				smallest[maxIdx] = size;
+				maxVal = smallest[0];
+				maxIdx = 0;
+				for (int j = 1; j < need; j++) {
+					if (smallest[j] > maxVal) {
+						maxVal = smallest[j];
+						maxIdx = j;
+					}
+				}
+			}
+		}
+		if (found < need) {
+			return false;
+		}
+		long sum = 0L;
+		for (int i = 0; i < need; i++) {
+			sum += smallest[i];
+		}
+		return sum <= VANADIUM$SMALL_POOL_BYTES;
 	}
 
 	@Inject(method = "close", at = @At("TAIL"))

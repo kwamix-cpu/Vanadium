@@ -4,6 +4,7 @@ import com.vanadium.VanadiumClient;
 import com.vanadium.core.config.VanadiumConfig;
 import com.vanadium.core.diagnostics.MixinHealth;
 import com.vanadium.core.visuals.ShaderSourcePatcher;
+import com.vanadium.render.backend.VulkanModernCapabilities;
 import com.vanadium.render.terrain.gl.GlSingleMdiTerrain;
 import com.mojang.blaze3d.shaders.ShaderType;
 import net.minecraft.resources.Identifier;
@@ -67,7 +68,7 @@ public final class ShaderPatchService {
 					// (the near-fade rewrite keeps the visibility argument last either way).
 					if (nearFadePatchEnabled(VisualsRuntime.externalShadersActive())) {
 						patched = ShaderSourcePatcher.patchNearChunkFadeFragment(patched);
-						patched = ShaderSourcePatcher.patchTerrainSampling(patched);
+						patched = ShaderSourcePatcher.patchTerrainSampling(patched, VulkanModernCapabilities.useLinearTerrainMips());
 					}
 					source = patched;
 				}

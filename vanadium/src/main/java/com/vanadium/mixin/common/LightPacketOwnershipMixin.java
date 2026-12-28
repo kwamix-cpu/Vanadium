@@ -50,9 +50,9 @@ abstract class LightPacketOwnershipMixin implements LightPacketOwnership {
 	}
 
 	@Override
-	public boolean vanadium$claimByteOwnership(boolean allowLocalServerPacket) {
+	public boolean vanadium$claimByteOwnership(boolean allowNetworkDecoded, boolean allowLocalServerPacket) {
 		int cur = this.vanadium$ownership;
-		if (cur == 0) {
+		if (cur == 0 && allowNetworkDecoded) {
 			return VANADIUM$OWNERSHIP.compareAndSet(this, 0, 2);
 		}
 		if (cur == 1 && allowLocalServerPacket) {

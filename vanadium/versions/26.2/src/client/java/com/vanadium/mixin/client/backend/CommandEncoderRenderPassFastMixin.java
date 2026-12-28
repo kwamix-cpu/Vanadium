@@ -55,7 +55,19 @@ abstract class CommandEncoderRenderPassFastMixin {
 	/** First finish callback vanilla built for this encoder; every later one is equivalent. */
 	@Unique
 	private Runnable vanadium$onFinish;
+	@Unique private static volatile int vanadium$internalPassClean = -1;
 	@Unique private RenderPass vanadium$internalPass;
+
+	@Unique
+	private static boolean vanadium$isInternalPassClean() {
+		int clean = vanadium$internalPassClean;
+		if (clean < 0) {
+			clean = !ClientMixinIntrospection.hasForeignMixins(RenderPass.class)
+				&& !ClientMixinIntrospection.hasForeignMixins(CommandEncoder.class) ? 1 : 0;
+			vanadium$internalPassClean = clean;
+		}
+		return clean == 1;
+	}
 
 	/**
 	 * Vanilla builds a {@code this::...} finish callback for every pass. It only captures this
@@ -81,8 +93,7 @@ abstract class CommandEncoderRenderPassFastMixin {
 		// The private descriptor keeps its one attachment list for this encoder's lifetime.
 		boolean internal = descriptor == vanadium$reusableDescriptor
 			&& descriptor.label() instanceof InternalRenderPass.Label
-			&& !ClientMixinIntrospection.hasForeignMixins(RenderPass.class)
-			&& !ClientMixinIntrospection.hasForeignMixins(CommandEncoder.class);
+			&& vanadium$isInternalPassClean();
 		if (internal && vanadium$internalPass instanceof InternalRenderPass cached
 				&& cached.vanadium$reopen(backend, renderArea)) {
 			return vanadium$internalPass;

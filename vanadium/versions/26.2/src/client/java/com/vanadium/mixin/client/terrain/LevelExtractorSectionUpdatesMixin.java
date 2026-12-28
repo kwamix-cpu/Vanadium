@@ -4,6 +4,7 @@ import com.vanadium.VanadiumCommon;
 import com.vanadium.core.diagnostics.MixinHealth;
 import com.vanadium.core.pacing.FrameBudgetPacer;
 import com.vanadium.render.pacing.VanadiumPacerRuntime;
+import com.vanadium.render.pacing.FrameStallDiagnostics;
 import com.vanadium.render.terrain.SectionUpdateTrackerFrameCache;
 import com.vanadium.render.terrain.TerrainTopology;
 import com.vanadium.render.terrain.vulkan.VulkanMeshTerrainEngine;
@@ -50,7 +51,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  *   <li><b>O(1) steady-frame skip</b>: when no {@code SectionDirtyState} has become dirty and
  *       {@code visibleSections} is unchanged since the last clean scan, skips both
  *       {@code new RenderRegionCache()} and the 2,000+ element {@code visibleSections} walk.</li>
- *   <li><b>Unified single-deadline streaming cap</b>: shares one per-frame deadline with Vulkan
+ *   <li><b>Unified single-deadline streaming cap</b>: shares one per-frame deadline with terrain
  *       mesh uploads via {@link VanadiumPacerRuntime#currentStreamingDeadlineNs()}, prioritizing
  *       player-driven block edits (unconditional bypass) and nearby sections ({@code <= 2} sections
  *       from camera) while preventing non-player snapshot bursts from blowing the frame budget.</li>
@@ -114,7 +115,7 @@ abstract class LevelExtractorSectionUpdatesMixin {
 	@Unique private boolean vanadium$streamingBudgetActive;
 	@Unique private boolean vanadium$nonPlayerBudgetExhausted;
 	@Unique private @Nullable FrameBudgetPacer vanadium$frameBudget;
-	@Unique private boolean vanadium$reserveVulkanUploadSlice;
+	@Unique private boolean vanadium$reserveUploadSlice;
 	@Unique private int vanadium$nearPriorityFloor;
 	@Unique private int vanadium$camSectionX;
 	@Unique private int vanadium$camSectionY;
@@ -357,14 +358,14 @@ abstract class LevelExtractorSectionUpdatesMixin {
 			FrameBudgetPacer pacer = VanadiumPacerRuntime.budget();
 			this.vanadium$frameBudget = pacer;
 			this.vanadium$streamingBudgetActive = true;
-			this.vanadium$reserveVulkanUploadSlice = VulkanMeshTerrainEngine.get().isAvailable();
+			this.vanadium$reserveUploadSlice = pacer.reserveUploadSlice(VulkanMeshTerrainEngine.get().isAvailable());
 			int cappedFps = pacer.effectiveTargetFps();
 			this.vanadium$nearPriorityFloor = pacer.sharingOptionalWork() && VanadiumPacerRuntime.frameHadGameTick()
 				? 1 : cappedFps > 0 ? VANADIUM$NEAR_FLOOR_CAPPED : VANADIUM$NEAR_FLOOR_UNCAPPED;
 		} else {
 			this.vanadium$frameBudget = null;
 			this.vanadium$streamingBudgetActive = false;
-			this.vanadium$reserveVulkanUploadSlice = false;
+			this.vanadium$reserveUploadSlice = false;
 			this.vanadium$nearPriorityFloor = VANADIUM$NEAR_FLOOR_UNCAPPED;
 		}
 		// No cache allocation here: it happens lazily on the first dirty section's createRegion.
@@ -421,7 +422,9 @@ abstract class LevelExtractorSectionUpdatesMixin {
 		long t0 = System.nanoTime();
 		RenderSectionRegion region = original.call(cache, level, sectionNode);
 		FrameBudgetPacer pacer = this.vanadium$frameBudget;
-		(pacer != null ? pacer : VanadiumPacerRuntime.budget()).recordStreamingWork(t0, System.nanoTime());
+		long end = System.nanoTime();
+		(pacer != null ? pacer : VanadiumPacerRuntime.budget()).recordStreamingWork(t0, end);
+		if (FrameStallDiagnostics.isEnabled()) FrameStallDiagnostics.addRegionSnapshotNs(end - t0);
 		return region;
 	}
 
@@ -451,7 +454,7 @@ abstract class LevelExtractorSectionUpdatesMixin {
 			pacer.recordSnapshotThrottled();
 			return false;
 		}
-		if (pacer.hasSnapshotStreamingHeadroom(this.vanadium$reserveVulkanUploadSlice)) {
+		if (pacer.hasSnapshotStreamingHeadroom(this.vanadium$reserveUploadSlice)) {
 			return true;
 		}
 		long node = section.getSectionNode();
@@ -472,8 +475,8 @@ abstract class LevelExtractorSectionUpdatesMixin {
 			}
 		}
 		int floor = nearby ? this.vanadium$nearPriorityFloor : 1;
-		boolean allowed = pacer.allowSnapshotStreamingWork(floor, this.vanadium$reserveVulkanUploadSlice);
-		if (!allowed && pacer.isSnapshotBudgetExhausted(this.vanadium$nearPriorityFloor, this.vanadium$reserveVulkanUploadSlice)) {
+		boolean allowed = pacer.allowSnapshotStreamingWork(floor, this.vanadium$reserveUploadSlice);
+		if (!allowed && pacer.isSnapshotBudgetExhausted(this.vanadium$nearPriorityFloor, this.vanadium$reserveUploadSlice)) {
 			this.vanadium$nonPlayerBudgetExhausted = true;
 		}
 		return allowed;

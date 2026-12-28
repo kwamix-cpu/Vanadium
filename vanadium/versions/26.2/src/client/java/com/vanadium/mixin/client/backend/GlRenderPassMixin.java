@@ -6,6 +6,8 @@ import com.vanadium.render.backend.GlRenderPassBridge;
 import com.vanadium.render.backend.GlRenderPassPool;
 import com.vanadium.render.backend.GlStateCache;
 import com.vanadium.render.backend.RenderPassTextureBinding;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.IndexType;
 import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
@@ -70,6 +72,7 @@ abstract class GlRenderPassMixin implements DispatchSettings.GlUniformState, GlS
 	@Unique private static final GpuBufferSlice[] VANADIUM_DETACHED_VERTEX_BUFFERS = new GpuBufferSlice[16];
 	// Only closed passes can reach it, so stray post-close scissor writes never touch a live pass.
 	@Unique private static final ScissorState VANADIUM_DETACHED_SCISSOR = new ScissorState();
+	@Unique private static final HashSet<String> VANADIUM_SENTINEL_HASH_SET = new HashSet<>(0);
 
 	@Unique private SmallNameSet vanadium$dirtyDynamicUniforms;
 	@Unique private long vanadium$registeredMask;
@@ -82,6 +85,7 @@ abstract class GlRenderPassMixin implements DispatchSettings.GlUniformState, GlS
 	@Unique private boolean vanadium$poolVertexBuffers;
 	@Unique private boolean vanadium$pooledScissor;
 	@Unique private boolean vanadium$detached;
+	@Unique private boolean vanadium$scissorDirty = true;
 
 	@Unique
 	private boolean vanadium$canPool() {
@@ -118,8 +122,6 @@ abstract class GlRenderPassMixin implements DispatchSettings.GlUniformState, GlS
 		}
 		return new ScissorState();
 	}
-
-	@Unique private static final HashSet<String> VANADIUM_SENTINEL_HASH_SET = new HashSet<>(0);
 
 	@Redirect(method = "<init>", at = @At(value = "NEW", target = "()Ljava/util/HashSet;"))
 	private HashSet<String> vanadium$placeholderDirtySet() {
@@ -230,6 +232,7 @@ abstract class GlRenderPassMixin implements DispatchSettings.GlUniformState, GlS
 		this.vertexBufferDirty = true;
 		this.indexBuffer = null;
 		this.indexType = IndexType.INT;
+		this.vanadium$scissorDirty = true;
 		return true;
 	}
 
@@ -305,6 +308,47 @@ abstract class GlRenderPassMixin implements DispatchSettings.GlUniformState, GlS
 		} else {
 			GlStateManager._disableScissorTest();
 		}
+	}
+
+	@Override
+	public boolean vanadium$isCleanForSetup(Object expectedPipeline) {
+		return expectedPipeline != null
+			&& this.pipeline == expectedPipeline
+			&& !this.vanadium$scissorDirty
+			&& this.dirtyUniforms.isEmpty();
+	}
+
+	@Override
+	public Object vanadium$currentPipeline() {
+		return this.pipeline;
+	}
+
+	@Override
+	public void vanadium$markScissorClean() {
+		this.vanadium$scissorDirty = false;
+	}
+
+	@Override
+	public boolean vanadium$hasAnyDirtyUniforms() {
+		return !this.dirtyUniforms.isEmpty();
+	}
+
+	@Inject(method = {"enableScissor", "disableScissor"}, at = @At("HEAD"))
+	private void vanadium$markScissorDirty(CallbackInfo ci) {
+		this.vanadium$scissorDirty = true;
+	}
+
+	@WrapOperation(
+		method = "setPipeline",
+		at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/opengl/GlDevice;getOrCompilePipeline(Lcom/mojang/blaze3d/pipeline/RenderPipeline;)Lcom/mojang/blaze3d/opengl/GlRenderPipeline;")
+	)
+	private GlRenderPipeline vanadium$skipSamePipelineLookup(GlDevice dev, com.mojang.blaze3d.pipeline.RenderPipeline requested,
+			Operation<GlRenderPipeline> original) {
+		GlRenderPipeline current = this.pipeline;
+		if (current != null && current.info() == requested && !VALIDATION && DispatchSettings.glDispatch()) {
+			return current;
+		}
+		return original.call(dev, requested);
 	}
 
 	@Redirect(

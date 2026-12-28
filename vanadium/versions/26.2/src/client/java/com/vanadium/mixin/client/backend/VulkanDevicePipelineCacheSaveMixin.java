@@ -1,7 +1,10 @@
 package com.vanadium.mixin.client.backend;
 
+import com.vanadium.render.backend.VulkanDxgiAsyncPresenter;
 import com.vanadium.render.backend.VulkanNativeLowLatency;
 import com.vanadium.render.backend.VulkanPipelineCacheStore;
+import com.vanadium.render.backend.VulkanQueueWait;
+import com.vanadium.render.instancing.InstancedGpu;
 import com.vanadium.render.terrain.vulkan.VulkanMeshTerrainEngine;
 import com.vanadium.visuals.AnisotropyService;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -24,7 +27,11 @@ abstract class VulkanDevicePipelineCacheSaveMixin {
 	@Inject(method = "close", at = @At("HEAD"))
 	private void vanadium$saveAndDestroyPipelineCache(CallbackInfo ci) {
 		try {
-			VulkanMeshTerrainEngine.get().closeDevice((VulkanDevice) (Object) this);
+			try {
+				InstancedGpu.closeVulkanDevice();
+			} finally {
+				VulkanMeshTerrainEngine.get().closeDevice((VulkanDevice) (Object) this);
+			}
 		} finally {
 			try {
 				// Anisotropy samplers are owned Blaze3D objects; close them while the device can
@@ -41,6 +48,7 @@ abstract class VulkanDevicePipelineCacheSaveMixin {
 	@Inject(method = "close", at = @At(value = "INVOKE",
 		target = "Lcom/mojang/blaze3d/vulkan/VulkanCommandEncoder;destroy()V", shift = At.Shift.AFTER))
 	private void vanadium$destroyReflexSemaphore(CallbackInfo ci) {
+		VulkanDxgiAsyncPresenter.ensureWorkerVulkanStoppedForShutdown(VulkanQueueWait.TEARDOWN_WAIT_NS);
 		VulkanNativeLowLatency.onDeviceClosed(this.vkDevice());
 	}
 }

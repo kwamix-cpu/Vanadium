@@ -40,6 +40,7 @@
   "accessWidener": "vanadium.accesswidener",
   "custom": {
     "vanadium:engine_ownership": true,
+    "vanadium:gui_layering": true,
     "vanadium:world_visual_ownership": true
   },
   "depends": {

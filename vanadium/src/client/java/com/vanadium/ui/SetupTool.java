@@ -81,7 +81,8 @@ final class SetupTool {
 		rows.add(new SettingRow.Note(Component.translatable("vanadium.note.shortcuts")));
 		rows.add(SettingRow.Header.advanced("vanadium.section.review"));
 		rows.add(new SettingRow.Note(Component.translatable("vanadium.note.setup")));
-		for (Goal goal : List.of(Goal.MAX_FPS, Goal.BALANCED, Goal.QUALITY)) {
+		for (Goal goal : Goal.values()) {
+			if (goal == Goal.REPAIR) continue;
 			rows.add(new SettingRow.Action("review." + goal.name().toLowerCase(Locale.ROOT), host -> review(host, goal)));
 		}
 	}
