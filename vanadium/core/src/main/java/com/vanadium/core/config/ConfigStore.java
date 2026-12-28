@@ -17,7 +17,7 @@ import java.nio.file.StandardCopyOption;
  * Atomic, corruption-safe JSON configuration loader/saver.
  */
 public final class ConfigStore {
-	public static final int CURRENT_SCHEMA_VERSION = 2;
+	public static final int CURRENT_SCHEMA_VERSION = 3;
 	private static final Logger LOGGER = LoggerFactory.getLogger("VanadiumConfig");
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().serializeNulls().create();
 	private static final VanadiumConfig DEFAULTS = new VanadiumConfig();
@@ -111,6 +111,8 @@ public final class ConfigStore {
 		if (c.schemaVersion < 2 && "MAX_FPS".equals(c.setupGoal) && c.backendVulkanLowLatency == VanadiumConfig.VulkanLowLatencyMode.REFLEX) {
 			c.backendVulkanLowLatency = VanadiumConfig.VulkanLowLatencyMode.OFF;
 		}
+		// Until beta.9 mesh shaders were the default, so a saved "on" is not the player's choice.
+		if (c.schemaVersion < 3) c.terrainVulkanMeshShaders = false;
 		if (c.schemaVersion < CURRENT_SCHEMA_VERSION) {
 			c.schemaVersion = CURRENT_SCHEMA_VERSION;
 		}

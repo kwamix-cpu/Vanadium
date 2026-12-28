@@ -45,6 +45,7 @@ public final class TerrainFeatures {
 	private static volatile @Nullable GpuDevice checkedDevice;
 	private static volatile boolean deviceMultiDraw;
 	private static volatile boolean deviceDirectMultiDraw;
+	private static volatile boolean deviceDrawInfoLists;
 	/** {@code -Dvanadium.terrain.forceDirect=true} selects client-memory multiDrawIndexed even when hardware indirect multi-draw is available. */
 	private static final boolean FORCE_DIRECT = Boolean.getBoolean("vanadium.terrain.forceDirect");
 	/** {@code -Dvanadium.terrain.forceIndirect=true} keeps the indirect-buffer path even if forceDirect is set. */
@@ -95,7 +96,8 @@ public final class TerrainFeatures {
 
 	/**
 	 * Regional multi-draw: needs the batcher, the {@code ChunkSectionsToRender} render hook,
-	 * and a device with either {@code multiDrawDirectSeparate} (OpenGL
+	 * and a device with either {@code multiDrawDirectInterleaved} (Vulkan
+	 * {@code VK_EXT_multi_draw}), {@code multiDrawDirectSeparate} (OpenGL
 	 * {@code glMultiDrawElementsBaseVertex}) or {@code drawIndirect} plus {@code multiDrawIndirect}.
 	 */
 	public static boolean multiDraw() {
@@ -108,6 +110,14 @@ public final class TerrainFeatures {
 	 */
 	public static boolean directMultiDraw() {
 		return deviceDirectMultiDraw;
+	}
+
+	/**
+	 * Render thread, after {@link #multiDraw()}: true when direct batches take one interleaved list
+	 * ({@code VK_EXT_multi_draw}) instead of the three arrays OpenGL reads.
+	 */
+	public static boolean drawInfoLists() {
+		return deviceDrawInfoLists;
 	}
 
 	/**
@@ -244,15 +254,18 @@ public final class TerrainFeatures {
 			// Old Intel drivers advertise indirect multi-draw but corrupt it (sodium#179).
 			DeviceInfo info = device.getDeviceInfo();
 			boolean preferDirect = FORCE_DIRECT || GlVendor.couldBeIntelGen7(info.name(), info.vendorName());
-			deviceDirectMultiDraw = direct && (!indirect || (preferDirect && !FORCE_INDIRECT));
-			deviceMultiDraw = indirect || direct;
+			// Vulkan can take the draws straight from client memory, which saves the upload, its
+			// barrier and the indirect read on the graphics card.
+			deviceDrawInfoLists = features.multiDrawDirectInterleaved() && !(FORCE_INDIRECT && indirect);
+			deviceDirectMultiDraw = deviceDrawInfoLists || direct && (!indirect || (preferDirect && !FORCE_INDIRECT));
+			deviceMultiDraw = indirect || deviceDirectMultiDraw;
 			checkedDevice = device;
 			if (!deviceMultiDraw) {
 				LOGGER.info("Vanadium regional multi-draw unavailable on {}: multiDrawDirectSeparate={}, drawIndirect={}, multiDrawIndirect={}",
 					device.getDeviceInfo().backendName(), direct, features.drawIndirect(), features.multiDrawIndirect());
 			} else {
 				LOGGER.info("Vanadium regional multi-draw on {}: {}", device.getDeviceInfo().backendName(),
-					deviceDirectMultiDraw ? "direct multiDrawIndexed" : "indirect drawIndexedIndirect");
+					deviceDrawInfoLists ? "VK_EXT_multi_draw" : deviceDirectMultiDraw ? "direct multiDrawIndexed" : "indirect drawIndexedIndirect");
 			}
 		}
 		return deviceMultiDraw;

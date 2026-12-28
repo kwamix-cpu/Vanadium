@@ -588,7 +588,7 @@
   "vanadium.tooltip.captureFpsCapMode": "Limits FPS while Streaming / Recording Mode is active to leave GPU time for the encoder. Requires Adaptive Frame Pacer. A lower game limit still applies.",
   "vanadium.tooltip.framePacerSpinTailMicros": "How long the CPU stays active just before the next frame. Higher values can improve timing but use more CPU and power.",
   "vanadium.tooltip.backendVulkanModernGpu": "Coalesced Synchronization2 barriers, -O SPIR-V shader optimization, and non-debug AMD/NVIDIA checkpoint bypass. Restart required.",
-  "vanadium.tooltip.terrainVulkanMeshShaders": "Uses Vulkan mesh shaders to draw terrain on supported GPUs. Falls back automatically when unsupported. Restart required.",
+  "vanadium.tooltip.terrainVulkanMeshShaders": "Uses Vulkan mesh shaders to draw terrain on supported GPUs. Off by default: try it and keep whichever gives you more FPS. Falls back automatically when unsupported. Restart required.",
   "vanadium.tooltip.terrainVulkanGpuCulling": "GPU compute frustum, fog, and directional meshlet culling feeding a single vkCmdDrawMeshTasksIndirectEXT call per terrain layer.",
   "vanadium.tooltip.engineFastCollisions": "Speeds up collision checks when entities move through the world. Restart required.",
   "vanadium.tooltip.engineFastEntityLookup": "Speeds up searches for entities within a small area. Restart required.",

@@ -122,6 +122,18 @@ final class ConfigStoreTest {
 	}
 
 	@Test
+	void meshShaderTerrainFromAnOlderVersionIsTurnedOffOnce(@TempDir Path dir) throws Exception {
+		Path file = dir.resolve("vanadium.json");
+		ConfigStore store = new ConfigStore(file);
+		Files.writeString(file, "{\"schemaVersion\":2,\"terrainVulkanMeshShaders\":true}", StandardCharsets.UTF_8);
+		VanadiumConfig config = store.load();
+		assertFalse(config.terrainVulkanMeshShaders);
+		config.terrainVulkanMeshShaders = true;
+		store.save(config);
+		assertTrue(store.load().terrainVulkanMeshShaders, "the player's own choice stays");
+	}
+
+	@Test
 	void mailboxRecoveryDoesNotOverwritePlayerPreference(@TempDir Path dir) {
 		var store = new ConfigStore(dir.resolve("vanadium.json"));
 		var config = store.load();
