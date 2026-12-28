@@ -7,7 +7,7 @@ package com.vanadium.core.config;
  * from hardware-scoped engine toggles.
  */
 public final class VanadiumConfig {
-	public int schemaVersion = 2;
+	public int schemaVersion = 3;
 
 	// --- Terrain Rendering Engine ---
 	public boolean terrainEngineEnabled = true;
@@ -21,7 +21,7 @@ public final class VanadiumConfig {
 	public boolean terrainAnimateOnlyVisibleTextures = true;
 	public boolean terrainFastTranslucentSort = true;
 	public boolean terrainPrefixSumBiomeBlend = true;
-	public boolean terrainVulkanMeshShaders = true;
+	public boolean terrainVulkanMeshShaders = false;
 	public boolean terrainVulkanGpuCulling = true;
 	// Mesh-shader terrain keeps SOLID/CUTOUT only as meshlets, without a second indexed copy.
 	public boolean terrainDirectMeshlets = true;

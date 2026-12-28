@@ -7,14 +7,7 @@
   "authors": [
     "KwamiX"
   ],
-  "contributors": [
-    "Kalib (Ephemera, the code base Vanadium is built on)",
-    "The Embeddium and CaffeineMC contributors (chunk lighting technique)"
-  ],
-  "license": [
-    "LGPL-3.0-only",
-    "MIT"
-  ],
+  "license": "LGPL-3.0-only",
   "icon": "assets/vanadium/icon.png",
   "environment": "*",
   "entrypoints": {

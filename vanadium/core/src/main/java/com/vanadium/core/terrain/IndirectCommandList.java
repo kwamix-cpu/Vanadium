@@ -3,6 +3,7 @@ package com.vanadium.core.terrain;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
 import java.nio.ByteBuffer;
+import java.nio.IntBuffer;
 import java.util.Arrays;
 
 /**
@@ -15,6 +16,7 @@ import java.util.Arrays;
 public final class IndirectCommandList {
 	public static final int INTS_PER_COMMAND = 5;
 	public static final int BYTES_PER_COMMAND = INTS_PER_COMMAND * Integer.BYTES;
+	public static final int INTS_PER_DRAW_INFO = 3;
 
 	private int[] data;
 	private int size;
@@ -128,6 +130,24 @@ public final class IndirectCommandList {
 
 	public int firstInstance(int command) {
 		return data[command * INTS_PER_COMMAND + 4];
+	}
+
+	/**
+	 * Writes {@code firstIndex, indexCount, baseVertex} per command, the layout of
+	 * {@code VkMultiDrawIndexedInfoEXT}, starting at absolute int {@code offset} and without
+	 * touching the position. Instance fields are left out: such a call sets them once for all draws.
+	 *
+	 * @return the int offset just past the written commands
+	 */
+	public int writeDrawInfoTo(IntBuffer out, int offset) {
+		int[] d = data;
+		int o = offset;
+		for (int p = 0, end = size * INTS_PER_COMMAND; p < end; p += INTS_PER_COMMAND, o += INTS_PER_DRAW_INFO) {
+			out.put(o, d[p + 2]);
+			out.put(o + 1, d[p]);
+			out.put(o + 2, d[p + 3]);
+		}
+		return o;
 	}
 
 	/**

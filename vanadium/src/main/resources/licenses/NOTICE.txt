@@ -1,24 +1,8 @@
 Vanadium
-Copyright (c) 2026 KwamiX and contributors
+Copyright (c) 2026 KwamiX
 
 Vanadium is free software under the GNU Lesser General Public License, version 3
 (LGPL-3.0.txt, which builds on GPL-3.0.txt).
 
-It is built on the work of others:
-
-Ephemera 1.14.0, Copyright (c) 2026 Kalib, MIT License (Ephemera-MIT.txt)
+Parts of it come from Ephemera 1.14.0, Copyright (c) 2026 Kalib, MIT License (Ephemera-MIT.txt)
   https://github.com/kalibsolomon-pixel/Ephemera
-  The code base Vanadium started from. Most of the culling, memory, GUI, pacing, world generation
-  and draw submission code is Ephemera's, renamed and changed. That notice covers those parts.
-
-Embeddium, LGPL-3.0, based on Sodium 0.5 and earlier by JellySquid and the CaffeineMC team
-  https://github.com/FiniteReality/embeddium
-  The packed light cache and per-face light cache behind LightGrid and DirectBlockMesher are adapted
-  from the ideas in its ArrayLightDataCache and AoFaceData.
-
-Fira Sans, Copyright 2012-2016 The Mozilla Foundation and Telefonica S.A., SIL Open Font License 1.1
-Material Symbols, Copyright Google LLC, Apache License 2.0
-  Both licences are next to the fonts, in assets/vanadium/font.
-
-No code from current Sodium or from Polydium is included. Their licence (PolyForm Shield 1.0.0)
-does not allow it to be used in a competing mod.

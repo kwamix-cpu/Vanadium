@@ -38,7 +38,7 @@ import java.util.OptionalDouble;
 /**
  * One frame of terrain draws as multi-draw batches. A batch is every draw of a layer that
  * shares one {@code ChunkSection} uniform, vertex heap and index buffer; it executes as a
- * single multi-draw, or a plain {@code drawIndexed} when it holds one command. Two
+ * single multi-draw, or a plain {@code drawIndexed} when it holds one command. Three
  * execution modes, picked per device:
  *
  * <ul>
@@ -46,6 +46,8 @@ import java.util.OptionalDouble;
  *   ({@code glMultiDrawElementsBaseVertex}) reads byte offsets, index counts and base
  *   vertices from three reusable off-heap arrays. Nothing is uploaded to the GPU, so there
  *   is no indirect buffer to bind, orphan or synchronise.</li>
+ *   <li><b>Draw lists</b> ({@code multiDrawDirectInterleaved}, Vulkan): the same, but
+ *   {@code vkCmdDrawMultiIndexedEXT} reads one interleaved list.</li>
  *   <li><b>Indirect</b>: commands are written straight into the persistently mapped
  *   {@link IndirectBufferRing} buffer (OpenGL) or its staging buffer, uploaded once (Vulkan),
  *   and drawn with {@code drawIndexedIndirect}.</li>
@@ -351,7 +353,9 @@ public final class RegionalChunkBatchPlan {
 	private @Nullable PointerBuffer directOffsets;
 	private @Nullable IntBuffer directCounts;
 	private @Nullable IntBuffer directBaseVertices;
+	private @Nullable IntBuffer drawInfos;
 	private boolean direct;
+	private boolean drawInfoLists;
 
 	private @Nullable ChunkSectionsToRender owner;
 	private @Nullable GpuTextureView textureView;
@@ -644,6 +648,7 @@ public final class RegionalChunkBatchPlan {
 		}
 
 		this.direct = direct;
+		this.drawInfoLists = direct && TerrainFeatures.drawInfoLists();
 		this.glSingleMdi = glSingleMdi && !direct;
 		if (direct) {
 			writeDirect(total, null, 0);
@@ -660,6 +665,10 @@ public final class RegionalChunkBatchPlan {
 
 	/** {@code (firstIndex * indexBytes, indexCount, baseVertex)} per command into the client-memory arrays. */
 	private void writeDirect(int total, Layer only, int first) {
+		if (drawInfoLists) {
+			writeDrawInfos(total, only, first);
+			return;
+		}
 		ensureDirectCapacity(total);
 		PointerBuffer offsets = directOffsets;
 		IntBuffer counts = directCounts;
@@ -681,6 +690,25 @@ public final class RegionalChunkBatchPlan {
 		}
 	}
 
+	/** {@code (firstIndex, indexCount, baseVertex)} per command into one client-memory list. */
+	private void writeDrawInfos(int total, Layer only, int first) {
+		int ints = total * IndirectCommandList.INTS_PER_DRAW_INFO;
+		IntBuffer infos = drawInfos;
+		if (infos == null || infos.capacity() < ints) {
+			int capacity = Math.max(MIN_DIRECT_COMMANDS, Integer.highestOneBit(Math.max(1, total - 1)) << 1);
+			// Growing for a translucent refresh must keep the opaque draws in front of it.
+			infos = MemoryUtil.memRealloc(infos, capacity * IndirectCommandList.INTS_PER_DRAW_INFO);
+			drawInfos = infos;
+		}
+		int p = first * IndirectCommandList.INTS_PER_DRAW_INFO;
+		for (Layer layer : layers) {
+			if (only != null && only != layer) continue;
+			for (int i = 0, n = layer.batches.size(); i < n; i++) {
+				p = layer.batches.get(i).commands.writeDrawInfoTo(infos, p);
+			}
+		}
+	}
+
 	private void ensureDirectCapacity(int commands) {
 		PointerBuffer offsets = directOffsets;
 		if (offsets != null && offsets.capacity() >= commands) {
@@ -694,6 +722,10 @@ public final class RegionalChunkBatchPlan {
 	}
 
 	private void freeDirect() {
+		if (drawInfos != null) {
+			MemoryUtil.memFree(drawInfos);
+			drawInfos = null;
+		}
 		if (directOffsets != null) {
 			MemoryUtil.memFree(directOffsets);
 			directOffsets = null;
@@ -847,6 +879,9 @@ public final class RegionalChunkBatchPlan {
 		PointerBuffer offsets = directOffsets;
 		IntBuffer counts = directCounts;
 		IntBuffer bases = directBaseVertices;
+		IntBuffer infos = drawInfoLists ? drawInfos : null;
+		int maxInfoCount = infos == null ? 0
+			: RenderSystem.getDevice().getDeviceInfo().limits().maxMultiDrawDirectInterleavedDrawCount();
 		boolean bindBatch = glSingleMdi && !wireframe;
 
 		try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
@@ -906,6 +941,11 @@ public final class RegionalChunkBatchPlan {
 					}
 					if (count == 1) {
 						pass.drawIndexed(c.indexCount(0), 1, c.firstIndex(0), c.baseVertex(0), c.firstInstance(0));
+					} else if (infos != null) {
+						for (int done = 0; done < count; done += maxInfoCount) {
+							infos.position((b.firstCommand + done) * IndirectCommandList.INTS_PER_DRAW_INFO);
+							pass.multiDrawIndexed(infos, 1, 0, Math.min(count - done, maxInfoCount));
+						}
 					} else if (directDraw) {
 						int first = b.firstCommand;
 						offsets.position(first);
