@@ -119,7 +119,7 @@ final class OptionHelp {
 			baseLabel = baseLevel <= 1 ? Component.translatable("vanadium.filter.standard").getString() : baseLevel + "×";
 		}
 		UiTheme.box(g, x, y, w, 56, colors.raised);
-		g.text(font, UiTheme.fit(font, compareText, w - 16), x + 8, y + 6, colors.ink, false);
+		g.text(font, UiTheme.fit(font, compareText, w - 16), x + 8, y + 6, colors.ink, true);
 		filterKey(g, font, x + 8, y + 19, w - 16, "F1", vanadiumText, enhancedLabel, colors.action);
 		filterKey(g, font, x + 8, y + 36, w - 16, "F1+C", minecraftText, baseLabel, colors.track);
 	}
@@ -128,10 +128,10 @@ final class OptionHelp {
 			String key, String name, String level, int color) {
 		VideoSurface.draw(g, x, y, 30, 14, 4, color, 0);
 		int baseline = UiTheme.centerY(font, y, 14);
-		g.text(font, key, x + (30 - font.width(key)) / 2, baseline, color == colors.action ? colors.onAction : colors.panel, false);
+		g.text(font, key, x + (30 - font.width(key)) / 2, baseline, color == colors.action ? colors.onAction : colors.panel, true);
 		int right = x + w - font.width(level);
-		g.text(font, UiTheme.fit(font, name, right - x - 39), x + 35, baseline, colors.text, false);
-		g.text(font, level, right, baseline, colors.secondary, false);
+		g.text(font, UiTheme.fit(font, name, right - x - 39), x + 35, baseline, colors.text, true);
+		g.text(font, level, right, baseline, colors.secondary, true);
 	}
 
 	// A small, stepped landscape drawn on the GUI pixel grid. No texture pack dependencies.

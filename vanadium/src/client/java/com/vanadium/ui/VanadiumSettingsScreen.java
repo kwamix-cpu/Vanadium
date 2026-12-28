@@ -82,13 +82,16 @@ public final class VanadiumSettingsScreen extends Screen implements SettingRow.H
 	private static final int TOOLBAR_H = 20;
 	private static final int BUTTON_MIN_W = 48;
 	private static final int BUTTON_GAP = 4;
-	private static final int TAB_H = 24;
-	private static final int GROUP_H = 24;
+	private static final int TAB_H = 22;
+	private static final int GROUP_H = 18;
 	private static final int COMPACT_H = 15;
+	/** Heights of the strip with the logo, and of the page name above the options. */
+	private static final int TOP_BAR_H = 38;
+	private static final int HEAD_H = 34;
 	private static final int GROUP_GAP = 4;
 	private static final int RAIL_MIN_W = 112;
 	private static final Component DONE = Component.translatable("vanadium.ui.done");
-	private static final Component VIDEO_TITLE = Component.translatable("options.videoTitle");
+	private static final String MOD_NAME = "VANADIUM";
 	private static final Component RESULTS_TITLE = Component.translatable("vanadium.ui.resultsTitle");
 	private static final Component RESULTS_HELP = Component.translatable("vanadium.ui.resultsHelp");
 	private static final int RAIL_FADE_H = 10;
@@ -417,11 +420,18 @@ public final class VanadiumSettingsScreen extends Screen implements SettingRow.H
 	private int lastMouseY;
 	private boolean keyboardNavActive;
 
+	/** GUI units per menu unit: the menu keeps its own size instead of the game's GUI scale. */
+	private double menuUnit = 1;
+
 	// layout, recomputed in init()
+	private int windowX;
+	private int windowY;
+	private int windowW;
+	private int windowH;
+	private int railBottom;
 	private int frameX;
 	private int frameY;
 	private int frameW;
-	private int panelRight;
 	private int frameH;
 	private int searchY;
 	private int titleY;
@@ -510,6 +520,11 @@ public final class VanadiumSettingsScreen extends Screen implements SettingRow.H
 
 	@Override
 	protected void init() {
+		int pixels = VideoLayout.menuScale(minecraft.getWindow().getWidth(), minecraft.getWindow().getHeight());
+		menuUnit = pixels / (double) minecraft.getWindow().getGuiScale();
+		width = minecraft.getWindow().getWidth() / pixels;
+		height = minecraft.getWindow().getHeight() / pixels;
+		VideoSurface.unit(pixels);
 		VideoFont.refresh(font);
 		endPreview();
 		java.util.Arrays.fill(railLabels, null);
@@ -524,18 +539,24 @@ public final class VanadiumSettingsScreen extends Screen implements SettingRow.H
 			labelW = Math.max(labelW, font.width(group.titleComponent()) + 16);
 		}
 		VideoLayout layout = VideoLayout.measure(width, Math.max(RAIL_MIN_W, labelW + 27));
-		expanded = layout.width() >= 400 && height >= 316;
-		titleY = expanded ? 12 : 8;
-		searchY = titleY + (expanded ? 26 : 0);
-		frameY = searchY + TOP_ROW_H + (expanded ? 2 : 5);
-		toolbarY = height - titleY - TOOLBAR_H;
-		frameH = toolbarY - titleY - frameY;
-		contentTop = frameY;
-		contentBottom = frameY + frameH;
+		windowW = layout.panelWidth();
+		windowH = Math.min(VideoLayout.MAX_HEIGHT, height - 12);
+		windowX = (width - windowW) / 2;
+		windowY = (height - windowH) / 2;
+		expanded = layout.width() >= 560 && windowH >= 260;
 		frameW = layout.width();
-		frameX = layout.inset();
-		panelRight = layout.panelWidth();
+		frameX = windowX + layout.inset();
 		railW = layout.railWidth();
+		rowsX = frameX + railW + VideoLayout.GAP;
+		listRight = rowsX + layout.listWidth();
+		titleY = windowY + (expanded ? 9 : 6);
+		searchY = expanded ? windowY + TOP_BAR_H + 7 : titleY;
+		toolbarY = windowY + windowH - 6 - TOOLBAR_H;
+		frameY = expanded ? windowY + TOP_BAR_H + 6 : searchY + TOP_ROW_H + 6;
+		contentTop = expanded ? windowY + TOP_BAR_H + HEAD_H + 3 : frameY;
+		contentBottom = toolbarY - 6;
+		railBottom = expanded ? windowY + windowH - 6 : contentBottom;
+		frameH = railBottom - frameY;
 		// Short windows drop the version line from group headers first, then shrink the tabs, and
 		// finally let the rail scroll on its own (GUI scale 4 on 1080p).
 		groupH = GROUP_H;
@@ -546,16 +567,14 @@ public final class VanadiumSettingsScreen extends Screen implements SettingRow.H
 		if (railHeight() > frameH) {
 			tabH = Math.clamp((frameH - GROUPS.length * groupH - GROUP_GAP) / TABS.length, COMPACT_H, TAB_H);
 		}
-		rowsX = frameX + railW + VideoLayout.GAP;
-		listRight = rowsX + layout.listWidth();
 		layoutRows();
 
-		EditBox box = new EditBox(font, frameX + 6 + SEARCH_ICON + SEARCH_ICON_GAP, searchY + 6, searchBoxW(),
+		EditBox box = new EditBox(font, searchX() + 6 + SEARCH_ICON + SEARCH_ICON_GAP, searchY + 6, searchBoxW(),
 			font.lineHeight, searchBox, SEARCH_LABEL);
 		boolean focused = searchBox != null && searchBox.isFocused();
 		box.setBordered(false);
 		box.setMaxLength(64);
-		box.setTextShadow(false);
+		box.setTextShadow(true);
 		box.setTextColor(colors.text);
 		box.setResponder(this::onSearch);
 		box.setSuggestion(filterSuggestion(box.getValue()));
@@ -662,8 +681,12 @@ public final class VanadiumSettingsScreen extends Screen implements SettingRow.H
 		return total;
 	}
 
+	private int searchX() {
+		return expanded ? listRight - searchW() : frameX;
+	}
+
 	private int searchW() {
-		return expanded ? railW : frameW - chipWidth() - BUTTON_GAP;
+		return expanded ? Math.min(170, (listRight - rowsX) / 3) : frameW - chipWidth() - BUTTON_GAP;
 	}
 
 	private int chipWidth() {
@@ -1315,12 +1338,19 @@ public final class VanadiumSettingsScreen extends Screen implements SettingRow.H
 		if (!minecraft.isWindowActive() || minecraft.level == null) endPreview();
 		if (previewInput != NO_PREVIEW) return;
 		if (minecraft.level == null) extractPanorama(g, partialTick);
-		extractBlurredBackground(g);
-		g.fill(0, 0, width, height, colors.backdrop);
+		g.fill(0, 0, g.guiWidth(), g.guiHeight(), colors.backdrop);
 	}
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+		VideoSurface.unit((int) Math.round(menuUnit * minecraft.getWindow().getGuiScale()));
+		g.pose().pushMatrix();
+		g.pose().scale((float) menuUnit, (float) menuUnit);
+		drawMenu(g, (int) Math.floor(mouseX / menuUnit), (int) Math.floor(mouseY / menuUnit), partialTick);
+		g.pose().popMatrix();
+	}
+
+	private void drawMenu(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
 		if (VideoPalette.refresh()) {
 			searchBox.setTextColor(colors.text);
 		}
@@ -1343,8 +1373,8 @@ public final class VanadiumSettingsScreen extends Screen implements SettingRow.H
 			}
 			if (label != null) {
 				int x = (width - font.width(label)) / 2;
-				VideoSurface.draw(g, x - 5, 5, width - 2 * x + 10, font.lineHeight + 8, 5, colors.raised, colors.border);
-				g.text(font, label, x, 9, colors.text, false);
+				VideoSurface.draw(g, x - 5, 5, width - 2 * x + 10, font.lineHeight + 8, VideoSurface.BOX, colors.panel, colors.border);
+				g.text(font, label, x, 9, colors.text, true);
 			}
 			return;
 		}
@@ -1362,10 +1392,18 @@ public final class VanadiumSettingsScreen extends Screen implements SettingRow.H
 		railScrollPos = UiTheme.approach(railScrollPos, railTargetScroll, dt);
 
 		int split = rowsX - VideoLayout.GAP / 2;
-		g.fill(0, 0, panelRight, height, colors.window);
-		g.fill(0, expanded ? 0 : frameY, split, toolbarY - titleY / 2, UiTheme.withAlpha(colors.sunken, .28));
-		g.fill(split, expanded ? 0 : frameY, split + 1, toolbarY - titleY / 2, colors.divider);
-		g.fill(0, toolbarY - titleY / 2, panelRight, toolbarY - titleY / 2 + 1, colors.divider);
+		int top = expanded ? windowY + 1 : frameY - 3;
+		int bottom = expanded ? windowY + windowH - 1 : toolbarY - 4;
+		VideoSurface.glass(g, windowX, windowY, windowW, windowH, VideoSurface.BOX, colors.window, 0x339fb8d0);
+		g.fill(windowX + 1, top, split, bottom, colors.side);
+		g.fill(split, top, split + 1, bottom, colors.divider);
+		if (expanded) {
+			g.fill(split + 1, windowY + TOP_BAR_H, windowX + windowW - 1, windowY + TOP_BAR_H + 1, colors.divider);
+			g.fill(rowsX, contentTop - 5, listRight, contentTop - 4, colors.divider);
+		} else {
+			g.fill(windowX + 1, top - 1, windowX + windowW - 1, top, colors.divider);
+			g.fill(windowX + 1, bottom, windowX + windowW - 1, bottom + 1, colors.divider);
+		}
 		SettingRow hovered = rowAt(mouseX, mouseY);
 		// Once the pointer takes over another row, Delete and arrows must target the row
 		// described by the tooltip, never a stale keyboard selection elsewhere in the list.
@@ -1389,33 +1427,30 @@ public final class VanadiumSettingsScreen extends Screen implements SettingRow.H
 
 	}
 
-	private void heading(GuiGraphicsExtractor g, Component text, int x, int y, int room) {
-		Component title = VideoFont.heading(font, text);
-		g.text(font, Language.getInstance().getVisualOrder(font.substrByWidth(title, room)), x, y + 5, colors.text, false);
-	}
-
 	private void renderTopRow(GuiGraphicsExtractor g, int mouseX, int mouseY, boolean rowTipPending) {
 		ensureUiStrings();
 		int sw = searchW();
 		if (expanded) {
-			UiTheme.drawLogo(g, frameX + 4, titleY + 2, 16, colors.marker, colors.panel);
-			heading(g, VIDEO_TITLE, frameX + 26, titleY, railW - 28);
-			heading(g, searching() ? RESULTS_TITLE : tab.titleComponent(),
-				rowsX, titleY, chipLeft() - rowsX - 6);
+			UiTheme.drawLogo(g, frameX + 2, titleY, 20, 0, colors.text);
+			g.text(font, MOD_NAME, frameX + 27, titleY + 1, colors.text, true);
+			VideoFont.small(g, font, VERSION_TAG, frameX + 27, titleY + 12, colors.muted);
+			int room = searchX() - rowsX - 8;
+			String title = (searching() ? RESULTS_TITLE : tab.titleComponent()).getString().toUpperCase(java.util.Locale.ROOT);
+			g.text(font, UiTheme.fit(font, title, room), rowsX, searchY + 2, colors.text, true);
 			String subtitle = (searching() ? RESULTS_HELP : tab.subtitleComponent()).getString();
-			g.text(font, UiTheme.fit(font, subtitle, frameX + frameW - rowsX), rowsX, titleY + 26, colors.secondary, false);
-			g.fill(rowsX, titleY + 41, frameX + frameW, titleY + 42, colors.fieldBorder);
+			VideoFont.small(g, font, UiTheme.fit(font, subtitle, (int) (room / VideoFont.smallScale())), rowsX, searchY + 14, colors.muted);
 		}
 		int boxW = searchBoxW();
 		if (searchBox.getWidth() != boxW) {
 			searchBox.setWidth(boxW);
 		}
 		boolean focused = searchBox.isFocused();
-		boolean hover = inside(mouseX, mouseY, frameX, searchY, sw, TOP_ROW_H);
-		VideoSurface.draw(g, frameX, searchY, sw, TOP_ROW_H, 10, colors.sunken,
-			focused ? colors.ink : hover ? colors.scroll : colors.fieldBorder);
-		VideoFont.centered(g, font, RailIcons.SEARCH, frameX + 3, searchY, 14, TOP_ROW_H,
-			focused ? colors.text : colors.secondary);
+		int sx = searchX();
+		boolean hover = inside(mouseX, mouseY, sx, searchY, sw, TOP_ROW_H);
+		VideoSurface.draw(g, sx, searchY, sw, TOP_ROW_H, VideoSurface.BOX, focused || hover ? colors.fieldHover : colors.field,
+			focused ? UiTheme.withAlpha(colors.marker, .69) : hover ? colors.outlineHot : colors.outline);
+		VideoFont.centered(g, font, RailIcons.SEARCH, sx + 3, searchY, 14, TOP_ROW_H,
+			focused ? colors.ink : colors.secondary);
 		if (!focused && searchBox.getValue().isEmpty()) {
 			if (placeholderTab != tab) {
 				placeholderTab = tab;
@@ -1425,9 +1460,9 @@ public final class VanadiumSettingsScreen extends Screen implements SettingRow.H
 				UiTheme.centerY(font, searchY, TOP_ROW_H), colors.muted, false);
 			// Unfocused and empty: a faint shortcut hint inside the right edge of the field.
 			int hintW = font.width(SEARCH_HINT);
-			int hintX = frameX + sw - 6 - hintW;
-			if (hintX > frameX + 6 + SEARCH_ICON + SEARCH_ICON_GAP + font.width(cachedSearchLabel) + 6) {
-				g.text(font, SEARCH_HINT, hintX, UiTheme.centerY(font, searchY, TOP_ROW_H), colors.muted, false);
+			int hintX = sx + sw - 6 - hintW;
+			if (hintX > sx + 6 + SEARCH_ICON + SEARCH_ICON_GAP + font.width(cachedSearchLabel) + 6) {
+				g.text(font, SEARCH_HINT, hintX, UiTheme.centerY(font, searchY, TOP_ROW_H), colors.muted, true);
 			}
 		}
 		if (searching()) {
@@ -1450,7 +1485,7 @@ public final class VanadiumSettingsScreen extends Screen implements SettingRow.H
 		int chipW = chipWidth();
 		int chipX = chipLeft();
 		boolean chipHover = inside(mouseX, mouseY, chipX, titleY, chipW, TOP_ROW_H);
-		VideoSurface.draw(g, chipX, titleY, chipW, TOP_ROW_H, 10, chipHover ? colors.hover : colors.card, colors.divider);
+		VideoSurface.draw(g, chipX, titleY, chipW, TOP_ROW_H, VideoSurface.BOX, chipHover ? colors.fieldHover : colors.field, chipHover ? colors.outlineHot : colors.outline);
 		String backend = font.width(displayLabel) <= chipW - 16 ? displayLabel
 			: UiTheme.fit(font, VisualsDiagnostics.backendName(), chipW - 16);
 		int nameW = font.width(backend);
@@ -1461,18 +1496,18 @@ public final class VanadiumSettingsScreen extends Screen implements SettingRow.H
 			: VisualsRuntime.externalShadersActive() ? UiTheme.WARN : UiTheme.GOOD;
 		int dotY = titleY + (TOP_ROW_H - dot) / 2;
 		VideoSurface.draw(g, startX, dotY, dot, dot, 2, dotColor, 0);
-		g.text(font, backend, startX + dot + 4, UiTheme.centerY(font, titleY, TOP_ROW_H), colors.text, false);
+		g.text(font, backend, startX + dot + 4, UiTheme.centerY(font, titleY, TOP_ROW_H), colors.text, true);
 		healthTipShown = healthTip.update(rowTipPending || !chipHover ? null : "health", System.nanoTime(), frameDt);
 	}
 
 	private int clearX() {
-		return frameX + searchW() - CLEAR_SIZE - 4;
+		return searchX() + searchW() - CLEAR_SIZE - 4;
 	}
 
 	private void renderRail(GuiGraphicsExtractor g, int mouseX, int mouseY, boolean rowTipPending) {
 		int railScroll = (int) Math.round(railScrollPos);
-		g.enableScissor(frameX, contentTop, frameX + railW, contentBottom);
-		boolean overRail = mouseY >= contentTop && mouseY < contentBottom;
+		clip(g, frameX, frameY, frameX + railW, railBottom);
+		boolean overRail = mouseY >= frameY && mouseY < railBottom;
 		SettingsTab.Group group = null;
 		SettingsTab railTipTab = null;
 		for (SettingsTab t : TABS) {
@@ -1481,7 +1516,7 @@ public final class VanadiumSettingsScreen extends Screen implements SettingRow.H
 				renderGroupHeader(g, group, groupY(group) - railScroll);
 			}
 			int y = navY(t) - railScroll;
-			boolean visible = y + tabH > contentTop && y < contentBottom;
+			boolean visible = y + tabH > frameY && y < railBottom;
 			boolean hover = visible && overRail && inside(mouseX, mouseY, frameX, y, railW, tabH);
 			double anim = tabHoverAnim[t.ordinal()];
 			tabHoverAnim[t.ordinal()] = UiTheme.approach(anim, hover ? 1.0 : 0.0, frameDt, 0.005);
@@ -1490,9 +1525,9 @@ public final class VanadiumSettingsScreen extends Screen implements SettingRow.H
 			}
 			boolean selected = searching() ? t == jumpedTab : t == tab;
 			if (selected || anim > 0 || railFocus == t) {
-				VideoSurface.draw(g, frameX, y + 1, railW, tabH - 2, 8,
+				VideoSurface.draw(g, frameX, y + 1, railW, tabH - 2, VideoSurface.BOX,
 					selected ? colors.selection : UiTheme.withAlpha(colors.card, anim),
-					railFocus == t ? colors.ink : selected ? colors.selectionBorder : 0);
+					railFocus == t ? colors.ink : 0);
 			}
 			Integer found = searching() ? matches.get(t) : tabBadge(t);
 			RailLabel cached = railLabels[t.ordinal()];
@@ -1505,15 +1540,15 @@ public final class VanadiumSettingsScreen extends Screen implements SettingRow.H
 				railLabels[t.ordinal()] = cached = new RailLabel(found, badge, badgeWidth, UiTheme.fit(font, title, room));
 			}
 			int base = searching() && found == null ? colors.muted : colors.secondary;
-			int color = selected ? colors.ink : UiTheme.lerpColor(base, colors.ink, anim);
+			int color = selected ? colors.text : UiTheme.lerpColor(base, colors.text, anim);
 			int ty = UiTheme.centerY(font, y, tabH);
-			VideoFont.centered(g, font, RailIcons.tab(t), frameX + 6, y, 14, tabH, color);
-			g.text(font, cached.title(), frameX + 24, ty, color, false);
+			VideoFont.centered(g, font, RailIcons.tab(t), frameX + 6, y, 14, tabH, selected ? colors.ink : color);
+			g.text(font, cached.title(), frameX + 24, ty, color, true);
 			if (found != null) {
 				int badgeW = Math.max(12, cached.badgeWidth() + 6);
 				int badgeX = frameX + railW - 6 - badgeW;
 				int badgeY = y + (tabH - 12) / 2;
-				VideoSurface.draw(g, badgeX, badgeY, badgeW, 12, 6, colors.sunken, 0);
+				VideoSurface.draw(g, badgeX, badgeY, badgeW, 12, 6, colors.raised, 0);
 				VideoFont.centered(g, font, cached.badge(), badgeX, badgeY, badgeW, 12, searching() ? colors.ink : colors.secondary);
 			}
 			if (hover) {
@@ -1521,15 +1556,15 @@ public final class VanadiumSettingsScreen extends Screen implements SettingRow.H
 			}
 		}
 		if (showModifiedButton()) {
-			int y = contentBottom - TOP_ROW_H;
+			int y = railBottom - TOP_ROW_H;
 			boolean hover = inside(mouseX, mouseY, frameX, y, railW, TOP_ROW_H);
 			boolean active = MODIFIED_QUERY.equalsIgnoreCase(query);
-			VideoSurface.draw(g, frameX, y, railW, TOP_ROW_H, 10, active ? colors.selection : hover ? colors.hover : colors.card,
-				active || hover ? colors.marker : colors.divider);
+			VideoSurface.draw(g, frameX, y, railW, TOP_ROW_H, VideoSurface.BOX, active ? colors.selection : hover ? colors.hover : colors.raised,
+				active ? colors.marker : hover ? colors.outlineHot : colors.outline);
 			int ty = UiTheme.centerY(font, y, TOP_ROW_H);
 			VideoFont.centered(g, font, RailIcons.FILTER, frameX + 6, y, 14, TOP_ROW_H, colors.ink);
-			g.text(font, UiTheme.fit(font, cachedChangedOnly, railW - (active ? 41 : 30)), frameX + 24, ty, colors.text, false);
-			if (active) g.text(font, "x", frameX + railW - 13, ty, colors.text, false);
+			g.text(font, UiTheme.fit(font, cachedChangedOnly, railW - (active ? 41 : 30)), frameX + 24, ty, colors.text, true);
+			if (active) g.text(font, "x", frameX + railW - 13, ty, colors.text, true);
 		}
 		// The selection indicator glides along the rail's left edge to the selected tab's unscrolled
 		// position; a search jump snaps instead of sliding across the whole rail.
@@ -1545,22 +1580,20 @@ public final class VanadiumSettingsScreen extends Screen implements SettingRow.H
 			}
 			tabIndicatorY = UiTheme.approach(tabIndicatorY, targetY, frameDt);
 			int iy = (int) Math.round(tabIndicatorY) - railScroll;
-			if (iy + tabH > contentTop && iy < contentBottom) {
-				VideoSurface.draw(g, frameX + 3, iy + (tabH - 10) / 2, 2, 10, 1, colors.ink, 0);
+			if (iy + tabH > frameY && iy < railBottom) {
+				VideoSurface.draw(g, frameX, iy + 5, 2, tabH - 10, 1, colors.marker, 0);
 			}
 		}
 		// Clipped rails fade out at the cut edge with a small arrow pointing at the hidden tabs.
 		int mid = frameX + railW / 2;
 		if (railScroll > 0) {
-			g.fillGradient(frameX, contentTop, frameX + railW, contentTop + RAIL_FADE_H, colors.window, colors.window & 0xffffff);
 			for (int i = 0; i < 3; i++) {
-				g.fill(mid - i, contentTop + 1 + i, mid + i + 1, contentTop + 2 + i, colors.secondary);
+				g.fill(mid - i, frameY + 1 + i, mid + i + 1, frameY + 2 + i, colors.secondary);
 			}
 		}
 		if (railScroll < maxRailScroll()) {
-			g.fillGradient(frameX, contentBottom - RAIL_FADE_H, frameX + railW, contentBottom, colors.window & 0xffffff, colors.window);
 			for (int i = 0; i < 3; i++) {
-				g.fill(mid - i, contentBottom - 2 - i, mid + i + 1, contentBottom - 1 - i, colors.secondary);
+				g.fill(mid - i, railBottom - 2 - i, mid + i + 1, railBottom - 1 - i, colors.secondary);
 			}
 		}
 		g.disableScissor();
@@ -1576,24 +1609,14 @@ public final class VanadiumSettingsScreen extends Screen implements SettingRow.H
 	}
 
 	private void renderGroupHeader(GuiGraphicsExtractor g, SettingsTab.Group group, int y) {
-		int textX = frameX + 8;
-		if (group == SettingsTab.Group.VANADIUM && !expanded) {
-			int logo = groupH - 8;
-			UiTheme.drawLogo(g, frameX + 4, y + 4, logo, colors.marker, colors.panel);
-			textX = frameX + 8 + logo;
-		}
-		Component name = group.titleComponent();
-		String version = group == SettingsTab.Group.VANADIUM ? VERSION_TAG : MC_VERSION;
-		int room = frameX + railW - textX - 4;
-		if (!version.isEmpty() && font.width(name) + 8 + font.width(version) <= room) {
-			int ty = UiTheme.centerY(font, y, groupH);
-			g.text(font, name, textX, ty, colors.text, false);
-			g.text(font, version, frameX + railW - 6 - font.width(version), ty, colors.secondary, false);
-		} else if (groupH >= GROUP_H && !version.isEmpty()) {
-			g.text(font, UiTheme.fit(font, name.getString(), room), textX, y + 2, colors.text, false);
-			g.text(font, UiTheme.fit(font, version, room), textX, y + 12, colors.secondary, false);
-		} else {
-			g.text(font, UiTheme.fit(font, name.getString(), room), textX, UiTheme.centerY(font, y, groupH), colors.text, false);
+		int textX = frameX + 6;
+		int ty = y + (groupH - 6) / 2 + 1;
+		String name = group.titleComponent().getString().toUpperCase(java.util.Locale.ROOT);
+		VideoFont.small(g, font, name, textX, ty, colors.muted);
+		String version = group == SettingsTab.Group.VANADIUM ? expanded ? "" : VERSION_TAG : MC_VERSION;
+		int versionW = VideoFont.smallWidth(font, version);
+		if (textX + VideoFont.smallWidth(font, name) + 8 + versionW <= frameX + railW - 6) {
+			VideoFont.small(g, font, version, frameX + railW - 6 - versionW, ty, colors.muted);
 		}
 	}
 
@@ -1633,16 +1656,10 @@ public final class VanadiumSettingsScreen extends Screen implements SettingRow.H
 		return n;
 	}
 
-	/** Group boundaries share the measured row heights used by scrolling and hit testing. */
-	private void renderGroups(GuiGraphicsExtractor g) {
-		int y = contentTop - scroll();
-		for (int i = 0; i < rows.size() && y < contentBottom;) {
-			int top = y + (rows.get(i) instanceof SettingRow.Header ? SettingRow.Header.GAP : 0);
-			do {
-				y += rows.get(i++).height();
-			} while (i < rows.size() && !(rows.get(i) instanceof SettingRow.Header));
-			if (y > contentTop) VideoSurface.draw(g, rowsX, top, rowsW, y - top, 7, colors.card, colors.divider);
-		}
+	/** The game rounds a clip to its own GUI units, which can be bigger than the menu's: never cut a pixel short. */
+	private void clip(GuiGraphicsExtractor g, int left, int top, int right, int bottom) {
+		int slack = menuUnit == 1 ? 0 : 1;
+		g.enableScissor(left - slack, top - slack, right + slack, bottom + slack);
 	}
 
 	private void renderRows(GuiGraphicsExtractor g, int mouseX, int mouseY) {
@@ -1650,8 +1667,7 @@ public final class VanadiumSettingsScreen extends Screen implements SettingRow.H
 			renderEmptyState(g, mouseX, mouseY);
 			return;
 		}
-		g.enableScissor(rowsX, contentTop, listRight, contentBottom);
-		renderGroups(g);
+		clip(g, rowsX, contentTop, listRight, contentBottom);
 		int y = contentTop - scroll();
 		for (SettingRow row : rows) {
 			int h = row.height();
@@ -1662,28 +1678,21 @@ public final class VanadiumSettingsScreen extends Screen implements SettingRow.H
 					&& isHover(mouseX, mouseY, y, h);
 				row.render(this, g, rowsX, y, rowsW, mouseX, mouseY, hovered);
 				if (row == focusedRow) {
-					VideoSurface.draw(g, rowsX, y, rowsW, h, 7, 0, colors.ink);
+					VideoSurface.draw(g, rowsX, y + 1, rowsW, h - 2, VideoSurface.BOX, 0, colors.ink);
 				}
 			}
 			y += h;
 		}
 		g.disableScissor();
 
-		// Fade the cut edges of the scrolled option list, mirroring the sidebar rail's fades.
-		if (scroll() > 0) {
-			g.fillGradient(rowsX, contentTop, rowsX + rowsW, contentTop + RAIL_FADE_H, colors.window, colors.window & 0xffffff);
-		}
-		if (scroll() < maxScroll()) {
-			g.fillGradient(rowsX, contentBottom - RAIL_FADE_H, rowsX + rowsW, contentBottom, colors.window & 0xffffff, colors.window);
-		}
 		if (scrollable()) {
 			int barX = scrollbarX();
 			int view = contentBottom - contentTop;
 			int thumb = thumbHeight();
 			int thumbY = thumbY();
 			boolean over = scrollDragging || inside(mouseX, mouseY, barX, thumbY, SCROLLBAR_W, thumb);
-			UiTheme.box(g, barX + 3, contentTop, 2, view, colors.divider);
-			VideoSurface.draw(g, barX + 3, thumbY, 2, thumb, 1, over ? colors.text : colors.scroll, 0);
+			VideoSurface.draw(g, barX + 4, contentTop, 3, view, 1, colors.divider, 0);
+			VideoSurface.draw(g, barX + 4, thumbY, 3, thumb, 1, over ? colors.ink : colors.scroll, 0);
 		}
 	}
 
@@ -1792,26 +1801,26 @@ public final class VanadiumSettingsScreen extends Screen implements SettingRow.H
 			return;
 		}
 		Rect card = emptyCard();
-		VideoSurface.draw(g, card.x(), card.y(), card.w(), card.h(), 7, colors.card, colors.divider);
+		VideoSurface.draw(g, card.x(), card.y(), card.w(), card.h(), VideoSurface.BOX, colors.field, colors.outline);
 		String msgKey = emptyResultsKey(query);
 		Component msg = "vanadium.ui.noResults".equals(msgKey)
 			? Component.translatable(msgKey, query)
 			: Component.translatable(msgKey);
 		String text = UiTheme.fit(font, msg.getString(), card.w() - 12);
-		g.text(font, text, card.x() + (card.w() - font.width(text)) / 2, card.y() + 8, colors.secondary, false);
+		g.text(font, text, card.x() + (card.w() - font.width(text)) / 2, card.y() + 8, colors.secondary, true);
 		for (ChipRect chip : emptyChipRects(card)) {
 			Rect r = chip.rect();
 			boolean overChip = r.contains(mouseX, mouseY);
-			VideoSurface.draw(g, r.x(), r.y(), r.w(), r.h(), 7, overChip ? colors.hover : colors.sunken,
-				overChip ? colors.marker : colors.border);
+			VideoSurface.draw(g, r.x(), r.y(), r.w(), r.h(), VideoSurface.BOX, overChip ? colors.hover : colors.raised,
+				overChip ? colors.outlineHot : colors.outline);
 			g.text(font, chip.token(), r.x() + (r.w() - font.width(chip.token())) / 2,
 				UiTheme.centerY(font, r.y(), r.h()), overChip ? colors.text : colors.secondary, false);
 		}
 		Rect b = emptyClearButton();
 		boolean over = b.contains(mouseX, mouseY);
-		VideoSurface.draw(g, b.x(), b.y(), b.w(), b.h(), 9, over ? colors.actionHover : colors.action, 0);
+		primary(g, b.x(), b.y(), b.w(), b.h(), over ? 1 : 0);
 		Component label = UiTheme.tr("vanadium.ui.clearSearch", "Clear Search");
-		g.text(font, label, b.x() + (b.w() - font.width(label)) / 2, UiTheme.centerY(font, b.y(), b.h()), colors.onAction, false);
+		g.text(font, label, b.x() + (b.w() - font.width(label)) / 2, UiTheme.centerY(font, b.y(), b.h()), colors.onAction, true);
 	}
 
 	/**
@@ -1868,7 +1877,7 @@ public final class VanadiumSettingsScreen extends Screen implements SettingRow.H
 		else if (lines == 0) return;
 		int y = UiTheme.popupY(top, top + hovered.height(), boxH, contentTop, contentBottom, height);
 		g.nextStratum();
-		VideoSurface.draw(g, rowsX, y, rowsW, boxH, 5, UiTheme.withAlpha(colors.panel, tooltipAlpha),
+		VideoSurface.draw(g, rowsX, y, rowsW, boxH, VideoSurface.BOX, UiTheme.withAlpha(colors.panel, tooltipAlpha),
 			UiTheme.withAlpha(colors.border, tooltipAlpha));
 		int ty = y + 6;
 		if (preview != OptionHelp.Preview.NONE) {
@@ -1877,23 +1886,23 @@ public final class VanadiumSettingsScreen extends Screen implements SettingRow.H
 			ty += preview.height + 6;
 		}
 		for (FormattedCharSequence line : body) {
-			g.text(font, line, rowsX + 8, ty, UiTheme.withAlpha(colors.text, tooltipAlpha), false);
+			g.text(font, line, rowsX + 8, ty, UiTheme.withAlpha(colors.text, tooltipAlpha), true);
 			ty += TOOLTIP_LINE_H;
 		}
 		if (requiresNote != null) {
-			g.text(font, UiTheme.fit(font, requiresNote, wrapW), rowsX + 8, ty, UiTheme.withAlpha(colors.secondary, tooltipAlpha), false);
+			g.text(font, UiTheme.fit(font, requiresNote, wrapW), rowsX + 8, ty, UiTheme.withAlpha(colors.secondary, tooltipAlpha), true);
 			ty += TOOLTIP_LINE_H;
 		}
 		if (footer != null) {
-			g.text(font, UiTheme.fit(font, footer, wrapW), rowsX + 8, ty, UiTheme.withAlpha(colors.secondary, tooltipAlpha), false);
+			g.text(font, UiTheme.fit(font, footer, wrapW), rowsX + 8, ty, UiTheme.withAlpha(colors.secondary, tooltipAlpha), true);
 			ty += TOOLTIP_LINE_H;
 		}
 		if (hint != null) {
-			g.text(font, UiTheme.fit(font, hint, wrapW), rowsX + 8, ty, UiTheme.withAlpha(colors.muted, tooltipAlpha), false);
+			g.text(font, UiTheme.fit(font, hint, wrapW), rowsX + 8, ty, UiTheme.withAlpha(colors.muted, tooltipAlpha), true);
 			ty += TOOLTIP_LINE_H;
 		}
 		if (gateTag != null) {
-			g.text(font, UiTheme.fit(font, gateTag, wrapW), rowsX + 8, ty, UiTheme.withAlpha(UiTheme.WARN, tooltipAlpha), false);
+			g.text(font, UiTheme.fit(font, gateTag, wrapW), rowsX + 8, ty, UiTheme.withAlpha(UiTheme.WARN, tooltipAlpha), true);
 		}
 	}
 
@@ -1929,11 +1938,11 @@ public final class VanadiumSettingsScreen extends Screen implements SettingRow.H
 		int x = (int) (pos >> 32);
 		int y = (int) pos;
 		g.nextStratum();
-		VideoSurface.draw(g, x, y, boxW, boxH, 5, UiTheme.withAlpha(colors.panel, alpha),
+		VideoSurface.draw(g, x, y, boxW, boxH, VideoSurface.BOX, UiTheme.withAlpha(colors.panel, alpha),
 			UiTheme.withAlpha(colors.border, alpha));
 		int ty = y + 3;
 		for (FormattedCharSequence line : lines) {
-			g.text(font, line, x + 4, ty, UiTheme.withAlpha(colors.text, alpha), false);
+			g.text(font, line, x + 4, ty, UiTheme.withAlpha(colors.text, alpha), true);
 			ty += TOOLTIP_LINE_H;
 		}
 	}
@@ -1999,8 +2008,9 @@ public final class VanadiumSettingsScreen extends Screen implements SettingRow.H
 		right -= undoW + BUTTON_GAP;
 		Component more = Component.translatable("vanadium.ui.more");
 		int moreW = buttonWidth(more);
-		buttons.add(new ToolbarButton(frameX, moreW, more, ToolbarSlot.MORE, false, false, true, this::showTools));
-		int left = frameX + moreW + BUTTON_GAP;
+		int barLeft = expanded ? rowsX : frameX;
+		buttons.add(new ToolbarButton(barLeft, moreW, more, ToolbarSlot.MORE, false, false, true, this::showTools));
+		int left = barLeft + moreW + BUTTON_GAP;
 		int resetW = buttonWidth(reset);
 		if (redoable()) {
 			Component redo = Component.translatable("vanadium.action.redo");
@@ -2174,8 +2184,16 @@ public final class VanadiumSettingsScreen extends Screen implements SettingRow.H
 	private ToolbarButton lastHintButton;
 	private Component buttonHint;
 
+	/** The highlighted button: the accent running into violet, with a light upper half. */
+	private static void primary(GuiGraphicsExtractor g, int x, int y, int w, int h, double hot) {
+		int from = UiTheme.lerpColor(colors.action, colors.actionHover, hot);
+		int to = UiTheme.lerpColor(from, UiTheme.lerpColor(colors.marker2, 0xffffffff, .18 * hot), .55);
+		VideoSurface.gradient(g, x, y, w, h, VideoSurface.BOX, from, to);
+		g.fill(x + 1, y, x + w - 1, y + 1, 0x18ffffff);
+	}
+
 	private void renderToolbar(GuiGraphicsExtractor g, int mouseX, int mouseY, boolean rowTipPending) {
-		int leftEnd = frameX;
+		int leftEnd = expanded ? rowsX : frameX;
 		int rightStart = frameX + frameW;
 		ToolbarButton focusedBtn = resolveFocusedToolbar();
 		ToolbarButton hintButton = focusedBtn;
@@ -2186,11 +2204,14 @@ public final class VanadiumSettingsScreen extends Screen implements SettingRow.H
 			int slot = b.slot().ordinal();
 			toolbarHover[slot] = UiTheme.approach(toolbarHover[slot], (hover || focused) ? 1.0 : 0.0, frameDt, 0.005);
 			double anim = toolbarHover[slot];
-			int fill = !b.enabled() ? colors.card
-				: b.primary() ? UiTheme.lerpColor(colors.action, colors.actionHover, anim)
-				: UiTheme.lerpColor(colors.raised, colors.hover, anim);
-			VideoSurface.draw(g, b.x(), buttonY(b), b.w(), TOOLBAR_H, 10, fill,
-				focused ? colors.ink : b.warn() ? UiTheme.WARN : b.primary() ? 0 : colors.divider);
+			if (b.primary()) {
+				primary(g, b.x(), buttonY(b), b.w(), TOOLBAR_H, anim);
+				if (focused) VideoSurface.draw(g, b.x(), buttonY(b), b.w(), TOOLBAR_H, VideoSurface.BOX, 0, colors.ink);
+			} else {
+				VideoSurface.draw(g, b.x(), buttonY(b), b.w(), TOOLBAR_H, VideoSurface.BOX,
+					b.enabled() ? UiTheme.lerpColor(colors.raised, colors.hover, anim) : colors.field,
+					focused ? colors.ink : b.warn() ? UiTheme.WARN : hover ? colors.outlineHot : colors.outline);
+			}
 			int color = !b.enabled() ? colors.muted : b.primary() ? colors.onAction : b.warn() ? UiTheme.WARN : colors.text;
 			VideoFont.centered(g, font, b.label(), b.x(), buttonY(b), b.w(), TOOLBAR_H, color);
 			if (expanded && b.slot() == ToolbarSlot.DONE) continue;
@@ -2228,7 +2249,7 @@ public final class VanadiumSettingsScreen extends Screen implements SettingRow.H
 				color = colors.text;
 			}
 			int ty = UiTheme.centerY(font, toolbarY, TOOLBAR_H);
-			g.text(font, text, sx, ty, color, false);
+			g.text(font, text, sx, ty, color, true);
 			if (overStatus && toolbarStatusClickable) {
 				g.fill(sx, ty + font.lineHeight, sx + textW, ty + font.lineHeight + 1, color);
 			}
@@ -2545,8 +2566,13 @@ public final class VanadiumSettingsScreen extends Screen implements SettingRow.H
 
 	// --- input ---
 
+	private MouseButtonEvent inMenu(MouseButtonEvent event) {
+		return new MouseButtonEvent(event.x() / menuUnit, event.y() / menuUnit, event.buttonInfo());
+	}
+
 	@Override
-	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+	public boolean mouseClicked(MouseButtonEvent original, boolean doubleClick) {
+		MouseButtonEvent event = inMenu(original);
 		railFocus = null;
 		if (previewInput == PREVIEW_TOGGLE) { endPreview(); return true; }
 		if (previewInput != NO_PREVIEW) return true;
@@ -2557,7 +2583,7 @@ public final class VanadiumSettingsScreen extends Screen implements SettingRow.H
 
 	private boolean handleClick(double mx, double my, int button, boolean shift) {
 		focusedToolbar = null;
-		if (inside(mx, my, frameX, searchY, searchW(), TOP_ROW_H)) {
+		if (inside(mx, my, searchX(), searchY, searchW(), TOP_ROW_H)) {
 			if (button == InputConstants.MOUSE_BUTTON_LEFT && searching() && mx >= clearX()) {
 				clearSearch();
 				click();
@@ -2577,8 +2603,8 @@ public final class VanadiumSettingsScreen extends Screen implements SettingRow.H
 		if (getFocused() == searchBox) {
 			setFocused(null);
 		}
-		if (inside(mx, my, frameX, contentTop, railW, contentBottom - contentTop)) {
-			if (button == InputConstants.MOUSE_BUTTON_LEFT && showModifiedButton() && my >= contentBottom - TOP_ROW_H) {
+		if (inside(mx, my, frameX, frameY, railW, frameH)) {
+			if (button == InputConstants.MOUSE_BUTTON_LEFT && showModifiedButton() && my >= railBottom - TOP_ROW_H) {
 				toggleModified();
 				return true;
 			}
@@ -2657,7 +2683,9 @@ public final class VanadiumSettingsScreen extends Screen implements SettingRow.H
 	}
 
 	@Override
-	public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+	public boolean mouseDragged(MouseButtonEvent original, double guiDx, double guiDy) {
+		MouseButtonEvent event = inMenu(original);
+		double dx = guiDx / menuUnit, dy = guiDy / menuUnit;
 		if (previewInput != NO_PREVIEW) return true;
 		if (scrollDragging) {
 			scrollToThumb(event.y());
@@ -2670,7 +2698,8 @@ public final class VanadiumSettingsScreen extends Screen implements SettingRow.H
 	}
 
 	@Override
-	public boolean mouseReleased(MouseButtonEvent event) {
+	public boolean mouseReleased(MouseButtonEvent original) {
+		MouseButtonEvent event = inMenu(original);
 		if (previewInput != NO_PREVIEW) {
 			if (previewInput == PREVIEW_MOUSE && event.button() == InputConstants.MOUSE_BUTTON_LEFT) endPreview();
 			return true;
@@ -2696,17 +2725,18 @@ public final class VanadiumSettingsScreen extends Screen implements SettingRow.H
 	}
 
 	@Override
-	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+	public boolean mouseScrolled(double guiX, double guiY, double scrollX, double scrollY) {
+		double mouseX = guiX / menuUnit, mouseY = guiY / menuUnit;
 		if (previewInput != NO_PREVIEW) return true;
 		keyboardNavActive = false;
-		if (mouseY >= contentTop && mouseY < contentBottom) {
-			if (mouseX >= frameX && mouseX < frameX + railW) {
-				if (maxRailScroll() > 0) {
-					railTargetScroll -= (int) Math.round(scrollY * tabH * 2);
-					clampRailScroll();
-				}
-				return true;
+		if (inside(mouseX, mouseY, frameX, frameY, railW, frameH)) {
+			if (maxRailScroll() > 0) {
+				railTargetScroll -= (int) Math.round(scrollY * tabH * 2);
+				clampRailScroll();
 			}
+			return true;
+		}
+		if (mouseY >= contentTop && mouseY < contentBottom) {
 			if (mouseX >= rowsX && mouseX < listRight) {
 				scrollTo(targetScroll - (int) Math.round(scrollY * SettingRow.HEIGHT * 2));
 				return true;

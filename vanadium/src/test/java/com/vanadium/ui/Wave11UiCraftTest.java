@@ -106,10 +106,10 @@ final class Wave11UiCraftTest {
 	// --- narrower settings frame & point-line graph plotting ---
 
 	@Test
-	void settingsFrameWidthStaysCompactOnWideScreensAndFitsSmallWindows() {
-		assertEquals(448, VideoLayout.measure(800, 120).width());
-		assertEquals(448, VideoLayout.measure(960, 120).width());
-		assertEquals(448, VideoLayout.measure(640, 120).width());
+	void settingsWindowStopsGrowingOnWideScreensAndFitsSmallWindows() {
+		assertEquals(684, VideoLayout.measure(800, 120).width());
+		assertEquals(684, VideoLayout.measure(960, 120).width());
+		assertEquals(612, VideoLayout.measure(640, 120).width());
 		assertTrue(VideoLayout.measure(427, 120).panelWidth() < 427);
 		assertTrue(VideoLayout.measure(240, 120).panelWidth() <= 240);
 	}

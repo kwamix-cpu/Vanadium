@@ -90,7 +90,7 @@ final class MotionStepPreview {
 			smoothRange = range(steps.smooth(), timer);
 		}
 		UiTheme.box(g, x, y, w, HEIGHT, colors.sunken);
-		g.text(font, UiTheme.fit(font, title, w - 18), x + 9, y + 6, colors.secondary, false);
+		g.text(font, UiTheme.fit(font, title, w - 18), x + 9, y + 6, colors.secondary, true);
 		drawSteps(g, font, x + 9, y + 20, w - 18, direct, directRange, steps.direct(), !enabled);
 		drawSteps(g, font, x + 9, y + 48, w - 18, smooth, smoothRange, steps.smooth(), enabled);
 	}
@@ -99,8 +99,8 @@ final class MotionStepPreview {
 			String range, double[] values, boolean selected) {
 		int color = selected ? colors.marker : colors.muted;
 		int rangeWidth = font.width(range);
-		g.text(font, UiTheme.fit(font, label, w - rangeWidth - 4), x, y, color, false);
-		g.text(font, range, x + w - rangeWidth, y, color, false);
+		g.text(font, UiTheme.fit(font, label, w - rangeWidth - 4), x, y, color, true);
+		g.text(font, range, x + w - rangeWidth, y, color, true);
 		for (int i = 0; i < SAMPLES; i++) {
 			int left = x + i * w / SAMPLES;
 			int right = x + (i + 1) * w / SAMPLES;
