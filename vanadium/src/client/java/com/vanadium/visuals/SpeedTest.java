@@ -30,8 +30,7 @@ public final class SpeedTest {
 	private static final long LEAD_IN_NS = 7_000_000_000L;
 	private static final int CROWD = 50;
 	/** Drawing the world and the interface. Each takes effect at once. */
-	static final List<String> ALWAYS = List.of("terrainMultiDraw", "terrainDirectionalFaceCulling", "terrainFogOcclusion",
-		"terrainAnimateOnlyVisibleTextures", "guiLayerIndexing", "guiFastLtrText", "guiMergeTextDecorations", "guiAnimatedItemBaking",
+	static final List<String> ALWAYS = List.of("guiLayerIndexing", "guiFastLtrText", "guiMergeTextDecorations", "guiAnimatedItemBaking",
 		"guiHudLayerReplay", "guiSkipTextTranslucencySort", "engineTickSpreading", "framePacerEnabled", "framePacerLowLatency",
 		"framePacerSubMsTimer");
 	/** These pay off near many entities, so an empty place says nothing about them. */

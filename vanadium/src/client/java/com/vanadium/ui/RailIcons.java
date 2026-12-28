@@ -19,7 +19,6 @@ final class RailIcons {
 				case GENERAL -> "\ue429";     // tune
 				case QUALITY -> "\ue3f4";     // image
 				case PACING -> "\ue9e4";      // speed
-				case RENDERING -> "\ue53b";   // layers
 				case CULLING -> "\ue8f5";     // visibility_off
 				case VISUALS -> "\ue430";     // wb_sunny
 				case INTERFACE -> "\ue871";   // dashboard
