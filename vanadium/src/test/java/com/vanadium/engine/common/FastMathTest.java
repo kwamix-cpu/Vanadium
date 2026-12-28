@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Random;
+import com.vanadium.core.math.Degrees;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import org.junit.jupiter.api.Test;
@@ -59,5 +60,16 @@ class FastMathTest {
 		assertSame(shared, IdentifierStrings.share(second));
 		for (int i = 0; i < 100_000; i++) assertEquals("p" + i, IdentifierStrings.share("p" + i));
 		assertTrue(first.equals(IdentifierStrings.share(second)));
+	}
+
+	@Test
+	void wrappedDegreesKeepEveryBit() {
+		for (long bits = 0; bits <= 0xFFFFFFFFL; bits += 997) {
+			float angle = Float.intBitsToFloat((int) bits);
+			assertEquals(Float.floatToIntBits(Mth.wrapDegrees(angle)), Float.floatToIntBits(Degrees.wrap(angle)), () -> "angle " + angle);
+		}
+		for (float angle : new float[] {-0.0F, 180, -180, 360, -360, 540, -540, 720, -720, Math.nextUp(360F), Math.nextDown(-360F)}) {
+			assertEquals(Float.floatToIntBits(Mth.wrapDegrees(angle)), Float.floatToIntBits(Degrees.wrap(angle)), () -> "angle " + angle);
+		}
 	}
 }

@@ -25,6 +25,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 public class VanadiumCommonMixinPlugin implements IMixinConfigPlugin {
 	protected final Set<String> disabledViaProp = parseDisabledProp();
+	/** For tests: these run beside the mods they would stand down for. */
+	private final Set<String> forced = names("vanadium.mixin.force");
 	protected final Map<String, List<String>> yieldRules = new HashMap<>();
 	protected final Map<String, String> requiresRules = new HashMap<>();
 	private static final Set<String> MC_26_2_ONLY = Set.of(
@@ -36,7 +38,11 @@ public class VanadiumCommonMixinPlugin implements IMixinConfigPlugin {
 		.orElse(true);
 
 	protected static Set<String> parseDisabledProp() {
-		String raw = System.getProperty("vanadium.mixin.disable", "");
+		return names("vanadium.mixin.disable");
+	}
+
+	private static Set<String> names(String property) {
+		String raw = System.getProperty(property, "");
 		if (raw.isBlank()) {
 			return Collections.emptySet();
 		}
@@ -115,7 +121,7 @@ public class VanadiumCommonMixinPlugin implements IMixinConfigPlugin {
 			case "GizmosCollectorAccess", "GizmosPoolMixin", "GizmosTemporaryCollectionMixin",
 				 "LivingEntityDirtyAttributesMixin", "AttributeMapFastMixin",
 				 "EntityCustomNameCacheMixin", "SynchedEntityDataCustomNameMixin", "ComposterEmptySlotsMixin", "ComposterInputSlotsMixin", "ComposterOutputSlotsMixin",
-				 "MthCeilLog2Mixin", "LegacyRandomSourceGaussianAccess" -> cfg.engineIdleShortCircuits;
+				 "MthCeilLog2Mixin", "MthWrapDegreesMixin", "LegacyRandomSourceGaussianAccess" -> cfg.engineIdleShortCircuits;
 			default -> true;
 		};
 	}
@@ -310,7 +316,7 @@ public class VanadiumCommonMixinPlugin implements IMixinConfigPlugin {
 		}
 		// Never optional: skipping these rules can stop the game from starting.
 		List<String> owners = yieldRules.get(simple);
-		if (owners != null) {
+		if (owners != null && !forced.contains(simple)) {
 			FabricLoader loader = FabricLoader.getInstance();
 			for (String modId : owners) {
 				if (loader.isModLoaded(modId)) {

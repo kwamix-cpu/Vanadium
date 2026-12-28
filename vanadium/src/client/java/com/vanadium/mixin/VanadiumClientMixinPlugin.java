@@ -144,7 +144,7 @@ public final class VanadiumClientMixinPlugin extends VanadiumCommonMixinPlugin {
 		registerYield("FrameGraphResourcesMixin", "vulkanmod");
 		registerYield("FeatureRendererMapFastMixin", "vulkanmod");
 		registerYield("FeatureRenderDispatcherPrepareFastMixin", "vulkanmod");
-		registerYield("RenderTypeScissorFastMixin", "vulkanmod", "immediatelyfast");
+		registerYield("RenderTypeScissorFastMixin", "vulkanmod");
 		registerYield("CommandEncoderRenderPassFastMixin", "vulkanmod");
 		registerYield("InternalRenderPassMixin", "vulkanmod");
 		registerYield("RenderPassDescriptorFastMixin", "vulkanmod");
@@ -221,9 +221,8 @@ public final class VanadiumClientMixinPlugin extends VanadiumCommonMixinPlugin {
 		}) {
 			registerYield(m, "sodium", "iris", "oculus", "vulkanmod");
 		}
-		// ImmediatelyFast draws the interface its own way.
 		for (String m : new String[] {"BlitRenderStateFastWriteMixin", "ColoredRectangleRenderStateFastWriteMixin"}) {
-			registerYield(m, "sodium", "iris", "oculus", "vulkanmod", "immediatelyfast", "polydium");
+			registerYield(m, "sodium", "iris", "oculus", "vulkanmod", "polydium");
 		}
 		registerRequires("IrisPipelineLibraryMixin", "iris");
 		for (String adapter : new String[]{"BobbyFakeChunkManagerMixin", "BobbyBlockEntityMixin"}) {
@@ -239,9 +238,7 @@ public final class VanadiumClientMixinPlugin extends VanadiumCommonMixinPlugin {
 
 		// Culling, shadows, particles & MoreCulling block states
 		registerYield("EntityRendererCacheMixin", "badoptimizations");
-		registerYield("EntityRendererStatePoolMixin",
-			"entity_model_features", "entity_texture_features", "optifabric", "figura", "badoptimizations");
-		registerYield("BlockEntityRenderDispatcherPoolMixin", "badoptimizations");
+		registerYield("EntityRendererStatePoolMixin", "entity_model_features", "entity_texture_features", "optifabric", "figura");
 		registerYield("LivingEntityRendererLayersFastMixin",
 			"entity_model_features", "entity_texture_features", "optifabric", "figura");
 		registerYield("LivingEntityRenderStateHeadMixin",
@@ -257,14 +254,9 @@ public final class VanadiumClientMixinPlugin extends VanadiumCommonMixinPlugin {
 		registerYield("ModelPartFastChildrenMixin", "entity_model_features", "entity_texture_features", "optifabric");
 		registerYield("ModelPartTransformScratchMixin", "sodium", "entity_model_features", "optifabric");
 		registerYield("RenderTypesEntityCacheMixin", "iris", "oculus");
-		registerYield("EntityRendererFrustumFastMixin", "sodium", "entityculling", "badoptimizations");
-		registerYield("LevelExtractorPlayerStateFastMixin", "badoptimizations");
+		registerYield("EntityRendererFrustumFastMixin", "sodium", "entityculling");
 		registerYield("LevelRendererTransientBlockCullMixin", "entityculling");
 		registerYield("BlockEntityRendererCacheMixin", "badoptimizations");
-		registerYield("ShadowGroundCacheMixin", "badoptimizations");
-		registerYield("ClientChunkCacheShadowEpochMixin", "badoptimizations");
-		registerYield("LevelLightEngineShadowEpochMixin", "badoptimizations");
-		registerYield("ShadowFeatureRendererMixin", "badoptimizations");
 		registerYield("EntityOcclusionMixin", "entityculling");
 		registerYield("BlockEntityOcclusionMixin", "entityculling");
 		registerYield("LeafBlockCullingMixin", "moreculling");
@@ -288,10 +280,8 @@ public final class VanadiumClientMixinPlugin extends VanadiumCommonMixinPlugin {
 		registerYield("QuadParticleFeatureRendererGpuMixin", "particle_core", "badoptimizations", "iris", "oculus", "vulkanmod");
 		registerYield("ParticleOcclusionCacheMixin", "particle_core", "badoptimizations");
 		registerYield("QuadParticleCullingMixin", "particle_core", "badoptimizations");
-		registerYield("SingleQuadParticleRotationMixin", "particle_core", "badoptimizations");
 		registerYield("ParticleLightmapMixin", "particle_core", "badoptimizations");
 		registerYield("ParticleMoveFastMixin", "particle_core");
-		registerYield("ParticleNoCollideMoveMixin", "particle_core");
 
 		// GUI, text & animated item baking
 		registerYield("GuiRenderStateMixin", "immediatelyfast", "modernui", "gnetum");
@@ -312,9 +302,8 @@ public final class VanadiumClientMixinPlugin extends VanadiumCommonMixinPlugin {
 		registerYield("NameTagWidthMixin", "modernui", "caxton");
 		registerYield("TextFeatureRendererCacheMixin", "modernui", "caxton");
 		registerYield("FontTextureMixin", "modernui", "caxton", "immediatelyfast");
-		registerYield("GlyphRenderStateFastMixin", "modernui", "caxton", "immediatelyfast");
+		registerYield("GlyphRenderStateFastMixin", "modernui", "caxton");
 		registerYield("GuiRendererTextBatchMixin", "immediatelyfast", "modernui", "caxton");
-		registerYield("TextureSetupCacheMixin", "immediatelyfast");
 		registerYield("GuiItemAtlasMixin", "immediatelyfast", "polytone");
 		registerYield("AtlasSlotMixin", "immediatelyfast", "polytone");
 		registerYield("DynamicAtlasAllocatorMixin", "immediatelyfast", "polytone");
@@ -324,7 +313,7 @@ public final class VanadiumClientMixinPlugin extends VanadiumCommonMixinPlugin {
 		registerYield("AbstractContainerScreenTooltipMixin", "immediatelyfast");
 		// Durability reads the GuiPatchSnapshot interface installed by the component map.
 		for (String mixin : new String[] {"DataComponentPatchMixin", "PatchedDataComponentMapMixin", "ItemStackDurabilityFastMixin"}) {
-			registerYield(mixin, "immediatelyfast", "gnetum", "polytone");
+			registerYield(mixin, "polytone");
 		}
 		registerYield("FramerateLimitTrackerMixin", "dynamic_fps");
 
@@ -332,28 +321,24 @@ public final class VanadiumClientMixinPlugin extends VanadiumCommonMixinPlugin {
 		registerYield("SpriteContentsMixin", "ferritecore");
 		registerYield("TextureAtlasMipMixin", "ferritecore");
 		registerYield("QuadCollectionDedupMixin", "ferritecore", "modernfix");
-		registerYield("ClientChunkCacheFastMixin", "sodium", "lithium", "radium", "canary", "c2me");
-		registerYield("ClientChunkCacheStorageMixin", "sodium", "lithium", "radium", "canary", "c2me");
-		registerYield("ClientLevelAnimateTickFastMixin", "lithium", "radium", "canary", "badoptimizations");
-		registerYield("ClientLevelTickFastMixin", "lithium", "radium", "canary");
-		registerYield("ClientLevelEntityTickMixin", "lithium", "radium", "canary");
-		registerYield("LocalPlayerClearanceMixin", "lithium", "radium", "canary");
-		registerYield("BubbleColumnSoundMixin", "badoptimizations");
-		registerYield("MobClientTickFastMixin", "lithium", "radium", "canary");
+		registerYield("ClientChunkCacheFastMixin", "sodium", "radium", "canary");
+		registerYield("ClientChunkCacheStorageMixin", "sodium", "radium", "canary");
+		registerYield("ClientLevelAnimateTickFastMixin", "radium", "canary");
+		registerYield("ClientLevelTickFastMixin", "radium", "canary");
+		registerYield("ClientLevelEntityTickMixin", "radium", "canary");
+		registerYield("LocalPlayerClearanceMixin", "radium", "canary");
+		registerYield("MobClientTickFastMixin", "radium", "canary");
 		// Note: ByteBufferBuilderShrinkMixin, MinecraftMemoryGuardMixin, ModelManagerReloadMixin,
 		// MinecraftFramePacingMixin, and FramerateLimiterPacingMixin intentionally cooperate alongside
 		// Aurora Client (never yielding to Aurora; frame pacing coordinates via vanadium:frame_pacer).
 		registerYield("LightmapMixin", "badoptimizations");
 		registerYield("LightmapShaderReloadMixin", "badoptimizations");
 		registerYield("LightmapExtractorZeroAllocRgbMixin", "badoptimizations");
-		registerYield("DebugEntryMixin", "badoptimizations");
 		// Replay renderers step ticks, packets and frames themselves.
 		registerYield("MinecraftTickSpreadMixin", "asyncparticles", "replaymod", "flashback");
 		registerYield("PacketProcessorBudgetMixin", "replaymod", "flashback");
 		registerYield("PacketProcessorEntryAccess", "replaymod", "flashback");
 		registerYield("MinecraftTaskPacingMixin", "replaymod", "flashback");
-		registerYield("SoundEngineTickMixin", "badoptimizations");
-		registerYield("SoundListenerMixin", "badoptimizations");
 		registerYield("ToastIdleMixin", "badoptimizations");
 		registerYield("TutorialIdleMixin", "badoptimizations");
 		registerYield("DebugRendererIdleMixin", "badoptimizations");
@@ -365,8 +350,6 @@ public final class VanadiumClientMixinPlugin extends VanadiumCommonMixinPlugin {
 		registerYield("NumericAddressMixin", "fast-ip-ping");
 		registerYield("ResolvedServerAddressFastMixin", "fast-ip-ping");
 		registerYield("ServerNameResolverFastMixin", "fast-ip-ping");
-		registerYield("ScreenEffectRendererFastMixin", "badoptimizations");
-		registerYield("CameraFluidFastMixin", "badoptimizations");
 		registerYield("LevelRendererOutlineFastMixin", "iris", "oculus", "vulkanmod");
 		registerYield("SkyRendererBatchMixin", "aurora", "iris", "oculus", "vulkanmod", "sodium", "fabricskyboxes", "skyboxify", "polytone");
 		registerYield("SkyRendererAccessor", "aurora", "iris", "oculus", "vulkanmod", "sodium", "fabricskyboxes", "skyboxify", "polytone");
@@ -396,6 +379,8 @@ public final class VanadiumClientMixinPlugin extends VanadiumCommonMixinPlugin {
 		registerYield("LevelRendererAnisotropyMixin",
 			"sodium", "vulkanmod", "canvas", "nvidium", "optifabric");
 		registerYield("BoundTickingBlockEntityMixin", "lithium", "radium", "canary");
+		// The rest runs together with BadOptimizations, ImmediatelyFast, Gnetum, Particle Core, Lithium and C2ME:
+		// each change is in a method that none of them touches, or that composes with theirs.
 		registerPolydiumYields();
 	}
 
