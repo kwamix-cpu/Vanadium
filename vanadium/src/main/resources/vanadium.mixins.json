@@ -20,6 +20,7 @@
     "IdentifierStringsMixin",
     "LegacyRandomSourceGaussianAccess",
     "MthCeilLog2Mixin",
+    "MthWrapDegreesMixin",
     "ServerEntityGetterNearestMixin",
     "BlockCollisionsFastMixin",
     "BlockGetterFastMixin",

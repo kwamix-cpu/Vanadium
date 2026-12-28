@@ -56,6 +56,7 @@ final class SetupTool {
 			? (int) Math.round(1000.0 / recent.meanMs()) : 0;
 		new SetupTool(config, pages, SetupDevice.profile(), sampled,
 			target > 0 && hz > 0 ? Math.min(target, hz) : Math.max(target, hz)).addRows(rows);
+		ModSetup.add(rows);
 	}
 
 	void addRows(List<SettingRow> rows) {
