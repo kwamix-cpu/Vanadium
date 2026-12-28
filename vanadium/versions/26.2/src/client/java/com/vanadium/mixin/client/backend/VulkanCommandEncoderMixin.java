@@ -10,14 +10,18 @@ import com.vanadium.platform.Win32DisplayRuntime;
 import com.vanadium.render.backend.VulkanAsyncPresenter;
 import com.vanadium.render.backend.VulkanDescriptorPlan;
 import com.vanadium.render.backend.VulkanDiagTracker;
+import com.vanadium.render.backend.VulkanDxgiAsyncPresenter;
 import com.vanadium.render.backend.VulkanEncoderBridge;
 import com.vanadium.render.backend.VulkanLowLatencyRuntime;
 import com.vanadium.render.backend.VulkanNativeLowLatency;
 import com.vanadium.render.backend.VulkanModernCapabilities;
+import com.vanadium.render.backend.VulkanTimelinePacing;
 import com.vanadium.render.backend.VulkanRenderPassBridge;
 import com.vanadium.render.backend.VulkanSharedFence;
+import com.vanadium.render.backend.VulkanSubmissionSingleStage;
 import com.vanadium.render.backend.VulkanTransientMemoryFastAccess;
 import com.vanadium.render.pacing.VanadiumPacerRuntime;
+import com.vanadium.render.pacing.FrameStallDiagnostics;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -53,6 +57,8 @@ import org.lwjgl.vulkan.KHRSynchronization2;
 import org.lwjgl.vulkan.VK10;
 import org.lwjgl.vulkan.VK12;
 import org.lwjgl.vulkan.VkBufferCopy;
+import org.lwjgl.vulkan.VkClearAttachment;
+import org.lwjgl.vulkan.VkClearRect;
 import org.lwjgl.vulkan.VkCommandBuffer;
 import org.lwjgl.vulkan.VkDependencyInfo;
 import org.lwjgl.vulkan.VkMemoryBarrier2;
@@ -145,10 +151,35 @@ abstract class VulkanCommandEncoderMixin implements VulkanEncoderBridge {
 	@Shadow private long completedSubmitIndex;
 	@Shadow private VkCommandBuffer currentCommandBuffer;
 	@Shadow private VulkanRenderPass currentRenderPass;
+	@Shadow private VulkanQueue.Submission submissionBuilder;
 	@Shadow protected abstract VkCommandBuffer commandBuffer();
+	@Shadow private void endCommandBuffer() { throw new AssertionError(); }
 	@Shadow protected abstract void memoryBarrier(MemoryStack stack);
+	@Shadow public abstract void waitSemaphore(long semaphore, long value, long stageMask);
+	@Shadow public abstract void clearColorTextureUnsynced(MemoryStack stack, GpuTexture texture, org.joml.Vector4fc color);
+	@Shadow public abstract void clearDepthTextureUnsynced(MemoryStack stack, GpuTexture texture, double depth);
 
+	@Unique private static final boolean VANADIUM$DIAG_TIMESTAMPS = Boolean.getBoolean("vanadium.diag.vkTimestamps");
+	@Unique private static final boolean VANADIUM$COALESCE_CLEARS = !"false".equals(System.getProperty("vanadium.vulkan.coalesceClears"));
+	@Unique private static final boolean VANADIUM$IN_PASS_DEPTH_CLEAR = Boolean.getBoolean("vanadium.vulkan.inPassDepthClear");
+	@Unique private static final boolean VANADIUM$SINGLE_STAGE_SUBMIT = !"false".equals(System.getProperty("vanadium.vulkan.singleStageSubmit"));
 	@Unique private static final long VANADIUM$ZERO_POLL_COALESCE_NS = 50_000L;
+
+	// Deferred full-target clears folded into the next dynamic render pass's VK_ATTACHMENT_LOAD_OP_CLEAR.
+	@Unique private GpuTexture vanadium$pendingClearColorTex;
+	@Unique private float vanadium$pendingClearR;
+	@Unique private float vanadium$pendingClearG;
+	@Unique private float vanadium$pendingClearB;
+	@Unique private float vanadium$pendingClearA;
+	@Unique private GpuTexture vanadium$pendingClearDepthTex;
+	@Unique private double vanadium$pendingClearDepth;
+	@Unique private boolean vanadium$injectClearColor;
+	@Unique private float vanadium$injectClearR;
+	@Unique private float vanadium$injectClearG;
+	@Unique private float vanadium$injectClearB;
+	@Unique private float vanadium$injectClearA;
+	@Unique private boolean vanadium$injectClearDepth;
+	@Unique private float vanadium$injectClearDepthVal;
 
 	@Unique private boolean vanadium$pendingGraphics;
 	@Unique private boolean vanadium$pendingImageTransfer;
@@ -159,6 +190,9 @@ abstract class VulkanCommandEncoderMixin implements VulkanEncoderBridge {
 	@Unique private long vanadium$cachedFenceSubmitIndex = -1L;
 	@Unique private VulkanSharedFence vanadium$cachedFence;
 	@Unique private long vanadium$submitStartNs;
+	@Unique private boolean vanadium$submitSawGpuBlock;
+	@Unique private boolean vanadium$lastSubmitGpuBacklogged;
+	@Unique private boolean vanadium$inPreFrameLowLatency;
 	@Unique private long vanadium$waitStartNs;
 	@Unique private long vanadium$scratch;
 	@Unique private long vanadium$tsPool;
@@ -176,7 +210,8 @@ abstract class VulkanCommandEncoderMixin implements VulkanEncoderBridge {
 	@Unique private final boolean[] vanadium$submitWasTick = new boolean[4];
 	@Unique private final boolean[] vanadium$submitReflexWaited = new boolean[4];
 	@Unique private boolean vanadium$currentFrameReflexWaited;
-	/** Submits in flight for the current submit() call, chosen at its start. */
+	@Unique private static final boolean VANADIUM$DXGI_ASYNC_SUBMIT =
+		Boolean.getBoolean("vanadium.vulkan.dxgiAsyncSubmit");
 	@Unique private int vanadium$waitDepth = SubmitDepth.VANILLA;
 	/** Staging VkBuffer and offset of the last writeToBuffer copy. Render thread. */
 	@Unique private final long[] vanadium$stagedAt = new long[2];
@@ -204,6 +239,10 @@ abstract class VulkanCommandEncoderMixin implements VulkanEncoderBridge {
 	@Unique private static long vanadium$rpColorBaseAddr;
 	@Unique private static long vanadium$rpDepthAddr;
 	@Unique private static long vanadium$rpInfoAddr;
+	@Unique private static VkClearAttachment vanadium$rpClearAttachment;
+	@Unique private static VkClearRect vanadium$rpClearRect;
+	@Unique private static long vanadium$rpClearAttAddr;
+	@Unique private static long vanadium$rpClearRectAddr;
 
 	@Override
 	public VulkanDevice vanadium$device() {
@@ -213,8 +252,91 @@ abstract class VulkanCommandEncoderMixin implements VulkanEncoderBridge {
 	@Override
 	public VkCommandBuffer vanadium$commandBuffer() {
 		vanadium$finishSuspendedPass();
+		vanadium$flushPendingClears(true);
 		vanadium$graphicsReads.markUntracked();
 		return commandBuffer();
+	}
+
+	@Override
+	public long vanadium$submitSemaphore() {
+		return submitSemaphore;
+	}
+
+	@Override
+	public void vanadium$prepareForBlit() {
+		vanadium$finishSuspendedPass();
+		vanadium$flushPendingClears(false);
+		vanadium$flushBarriers();
+	}
+
+	@Override
+	public boolean vanadium$waitSemaphoreSingleStage(long semaphore, long value, long stageMask) {
+		vanadium$finishSuspendedPass();
+		vanadium$flushPendingClears(false);
+		vanadium$flushBarriers();
+		if (VANADIUM$SINGLE_STAGE_SUBMIT
+			&& currentRenderPass == null
+			&& currentCommandBuffer != null
+			&& (Object) submissionBuilder instanceof VulkanSubmissionSingleStage singleStage
+			&& singleStage.vanadium$tryPrependWaitSemaphore(semaphore, value, stageMask)) {
+			if (VulkanDiagTracker.ENABLED) {
+				VulkanDiagTracker.recordSingleStageSubmit();
+			}
+			return true;
+		}
+		waitSemaphore(semaphore, value, stageMask);
+		return false;
+	}
+
+	@Unique
+	private void vanadium$flushPendingClears(boolean flushBarriersAfter) {
+		GpuTexture colorTex = vanadium$pendingClearColorTex;
+		GpuTexture depthTex = vanadium$pendingClearDepthTex;
+		if (colorTex == null && depthTex == null) {
+			return;
+		}
+		if (VulkanDiagTracker.ENABLED) {
+			VulkanDiagTracker.recordFallbackClearFlush();
+		}
+		vanadium$pendingClearColorTex = null;
+		vanadium$pendingClearDepthTex = null;
+		vanadium$finishSuspendedPass();
+		if (VulkanModernCapabilities.modernSyncActive()) {
+			vanadium$flushBarriers();
+		}
+		try (MemoryStack stack = MemoryStack.stackPush()) {
+			if (colorTex != null && !colorTex.isClosed()) {
+				clearColorTextureUnsynced(stack, colorTex,
+					new org.joml.Vector4f(vanadium$pendingClearR, vanadium$pendingClearG, vanadium$pendingClearB, vanadium$pendingClearA));
+			}
+			if (depthTex != null && !depthTex.isClosed()) {
+				clearDepthTextureUnsynced(stack, depthTex, vanadium$pendingClearDepth);
+			}
+		}
+		vanadium$markUntrackedTransfer();
+		if (flushBarriersAfter && VulkanModernCapabilities.modernSyncActive()) {
+			vanadium$flushBarriers();
+		}
+	}
+
+	@Unique
+	private static boolean vanadium$canDeferFullClear(GpuTexture texture) {
+		return VANADIUM$COALESCE_CLEARS
+			&& VulkanModernCapabilities.modernSyncActive()
+			&& texture != null
+			&& !texture.isClosed()
+			&& texture.getMipLevels() == 1
+			&& texture.getDepthOrLayers() == 1;
+	}
+
+	@Unique
+	private static boolean vanadium$isFullTextureArea(GpuTextureView view, RenderPass.RenderArea area) {
+		if (view == null || area == null || view.baseMipLevel() != 0 || view.mipLevels() != 1) {
+			return false;
+		}
+		GpuTexture tex = view.texture();
+		return area.x() == 0 && area.y() == 0
+			&& area.width() == tex.getWidth(0) && area.height() == tex.getHeight(0);
 	}
 
 	@Override
@@ -413,8 +535,10 @@ abstract class VulkanCommandEncoderMixin implements VulkanEncoderBridge {
 		int rectSize = (VkRect2D.SIZEOF + 15) & ~15;
 		int infoSize = (VkRenderingInfo.SIZEOF + 15) & ~15;
 		int attSize = (VkRenderingAttachmentInfo.SIZEOF + 15) & ~15;
-		int colorBytes = VkRenderingAttachmentInfo.SIZEOF * VANADIUM$MAX_CACHED_COLOR_ATTACHMENTS;
-		long total = rectSize + infoSize + attSize + colorBytes;
+		int colorBytes = (VkRenderingAttachmentInfo.SIZEOF * VANADIUM$MAX_CACHED_COLOR_ATTACHMENTS + 15) & ~15;
+		int clearAttSize = (VkClearAttachment.SIZEOF + 15) & ~15;
+		int clearRectSize = (VkClearRect.SIZEOF + 15) & ~15;
+		long total = rectSize + infoSize + attSize + colorBytes + clearAttSize + clearRectSize;
 		long addr = MemoryUtil.nmemCalloc(1L, total);
 		if (addr == 0L) {
 			return false;
@@ -422,6 +546,8 @@ abstract class VulkanCommandEncoderMixin implements VulkanEncoderBridge {
 		long infoAddr = addr + rectSize;
 		long depthAddr = infoAddr + infoSize;
 		long colorAddr = depthAddr + attSize;
+		long clearAttAddr = colorAddr + colorBytes;
+		long clearRectAddr = clearAttAddr + clearAttSize;
 		vanadium$rpRect = VkRect2D.create(addr);
 		vanadium$rpRenderingInfo = VkRenderingInfo.create(infoAddr);
 		vanadium$rpDepthAttachment = VkRenderingAttachmentInfo.create(depthAddr);
@@ -429,10 +555,20 @@ abstract class VulkanCommandEncoderMixin implements VulkanEncoderBridge {
 		for (int i = 1; i <= VANADIUM$MAX_CACHED_COLOR_ATTACHMENTS; i++) {
 			bufs[i] = VkRenderingAttachmentInfo.create(colorAddr, i);
 		}
+		VkClearAttachment clearAtt = VkClearAttachment.create(clearAttAddr);
+		clearAtt.aspectMask(VK10.VK_IMAGE_ASPECT_DEPTH_BIT);
+		clearAtt.colorAttachment(0);
+		VkClearRect clearRect = VkClearRect.create(clearRectAddr);
+		clearRect.baseArrayLayer(0);
+		clearRect.layerCount(1);
 		vanadium$rpInfoAddr = infoAddr;
 		vanadium$rpDepthAddr = depthAddr;
 		vanadium$rpColorBaseAddr = colorAddr;
 		vanadium$rpColorBuffers = bufs;
+		vanadium$rpClearAttachment = clearAtt;
+		vanadium$rpClearRect = clearRect;
+		vanadium$rpClearAttAddr = clearAttAddr;
+		vanadium$rpClearRectAddr = clearRectAddr;
 		vanadium$rpScratchAddr = addr;
 		return true;
 	}
@@ -521,6 +657,127 @@ abstract class VulkanCommandEncoderMixin implements VulkanEncoderBridge {
 	// needs neither a cancellable callback nor an argument array for the vanilla call.
 	@WrapMethod(method = "createRenderPass")
 	private RenderPassBackend vanadium$openPass(RenderPassDescriptor descriptor, Operation<RenderPassBackend> original) {
+		boolean hadPendingClear = vanadium$pendingClearColorTex != null || vanadium$pendingClearDepthTex != null;
+		if (!hadPendingClear) {
+			VulkanRenderPass resumed = vanadium$coalesceOrFlushBeforeRenderPass(descriptor);
+			if (resumed != null) {
+				return resumed;
+			}
+			RenderPassBackend pass = original.call(descriptor);
+			if (!(pass instanceof VulkanRenderPassBridge)) {
+				vanadium$graphicsReads.markUntracked();
+			}
+			return pass;
+		}
+		return vanadium$openPassWithPendingClears(descriptor, original);
+	}
+
+	@Unique
+	private VulkanRenderPass vanadium$tryResumeWithInPassDepthClear(
+		GpuTextureView cView, GpuTextureView dView, RenderPass.RenderArea area, float depthVal
+	) {
+		VulkanRenderPass suspended = vanadium$suspendedPass;
+		if (!VANADIUM$IN_PASS_DEPTH_CLEAR || suspended == null || vanadium$transfers.pending()
+			|| cView == null || dView == null || area == null || currentCommandBuffer == null
+			|| cView != vanadium$suspendedColorView || dView != vanadium$suspendedDepthView
+			|| !Objects.equals(area, vanadium$suspendedRenderArea)
+			|| !RenderSystem.isOnRenderThread() || !vanadium$ensureRenderPassScratch()) {
+			return null;
+		}
+		vanadium$suspendedPass = null;
+		vanadium$suspendedColorView = null;
+		vanadium$suspendedDepthView = null;
+		vanadium$suspendedRenderArea = null;
+		currentRenderPass = suspended;
+		vanadium$activeSingleColor = true;
+		vanadium$activeColorView = cView;
+		vanadium$activeDepthView = dView;
+		vanadium$activeRenderArea = area;
+		if (suspended instanceof VulkanRenderPassBridge bridge) {
+			bridge.vanadium$prepareForReuse();
+		}
+		vanadium$rpClearAttachment.clearValue().depthStencil().depth(depthVal).stencil(0);
+		vanadium$rpClearRect.rect().offset().set(area.x(), area.y());
+		vanadium$rpClearRect.rect().extent().set(area.width(), area.height());
+		VK12.nvkCmdClearAttachments(currentCommandBuffer, 1, vanadium$rpClearAttAddr, 1, vanadium$rpClearRectAddr);
+		if (VulkanDiagTracker.ENABLED) {
+			VulkanDiagTracker.recordRenderPass(true);
+			VulkanDiagTracker.recordFoldedClear(false, true);
+		}
+		return suspended;
+	}
+
+	@Unique
+	private RenderPassBackend vanadium$openPassWithPendingClears(RenderPassDescriptor descriptor, Operation<RenderPassBackend> original) {
+		List<RenderPassDescriptor.Attachment<java.util.Optional<org.joml.Vector4fc>>> colors = descriptor.colorAttachments();
+		boolean singleColor = colors != null && colors.size() == 1
+			&& colors.get(0) != null && colors.get(0).textureView() != null;
+		GpuTextureView cView = singleColor ? colors.get(0).textureView() : null;
+		boolean cNoClear = singleColor && colors.get(0).clearValue().isEmpty();
+		RenderPassDescriptor.Attachment<java.util.OptionalDouble> dAtt = descriptor.depthAttachment();
+		GpuTextureView dView = dAtt != null ? dAtt.textureView() : null;
+		boolean dNoClear = dAtt == null || dAtt.clearValue().isEmpty();
+		RenderPass.RenderArea area = RenderPlatform.renderArea(descriptor);
+
+		boolean matchColor = vanadium$pendingClearColorTex != null
+			&& singleColor && cNoClear
+			&& cView.texture() == vanadium$pendingClearColorTex
+			&& vanadium$isFullTextureArea(cView, area);
+		boolean matchDepth = vanadium$pendingClearDepthTex != null
+			&& dView != null && dNoClear
+			&& dView.texture() == vanadium$pendingClearDepthTex
+			&& vanadium$isFullTextureArea(dView, area);
+
+		// Fast path: depth-only clear on the already-suspended dynamic render pass's exact attachments.
+		// Resume the pass and issue vkCmdClearAttachments instead of ending & reopening rendering.
+		if (matchDepth && !matchColor && vanadium$pendingClearColorTex == null && singleColor && cNoClear) {
+			float depthVal = (float) vanadium$pendingClearDepth;
+			VulkanRenderPass resumed = vanadium$tryResumeWithInPassDepthClear(cView, dView, area, depthVal);
+			if (resumed != null) {
+				vanadium$pendingClearDepthTex = null;
+				return resumed;
+			}
+		}
+
+		if (matchColor) {
+			vanadium$pendingClearColorTex = null;
+			vanadium$injectClearColor = true;
+			vanadium$injectClearR = vanadium$pendingClearR;
+			vanadium$injectClearG = vanadium$pendingClearG;
+			vanadium$injectClearB = vanadium$pendingClearB;
+			vanadium$injectClearA = vanadium$pendingClearA;
+		}
+		if (matchDepth) {
+			vanadium$pendingClearDepthTex = null;
+			vanadium$injectClearDepth = true;
+			vanadium$injectClearDepthVal = (float) vanadium$pendingClearDepth;
+		}
+		// Flush any remaining unmatched pending clear before opening this pass.
+		if (vanadium$pendingClearColorTex != null || vanadium$pendingClearDepthTex != null) {
+			vanadium$flushPendingClears(false);
+		}
+		if (matchColor || matchDepth) {
+			vanadium$finishSuspendedPass();
+			if (VulkanDiagTracker.ENABLED) {
+				VulkanDiagTracker.recordRenderPass(false);
+				VulkanDiagTracker.recordFoldedClear(matchColor, matchDepth);
+			}
+			vanadium$activeSingleColor = singleColor;
+			vanadium$activeColorView = cView;
+			vanadium$activeDepthView = dView;
+			vanadium$activeRenderArea = area;
+			vanadium$flushBarriers();
+			try {
+				RenderPassBackend pass = original.call(descriptor);
+				if (!(pass instanceof VulkanRenderPassBridge)) {
+					vanadium$graphicsReads.markUntracked();
+				}
+				return pass;
+			} finally {
+				vanadium$injectClearColor = false;
+				vanadium$injectClearDepth = false;
+			}
+		}
 		VulkanRenderPass resumed = vanadium$coalesceOrFlushBeforeRenderPass(descriptor);
 		if (resumed != null) {
 			return resumed;
@@ -530,6 +787,33 @@ abstract class VulkanCommandEncoderMixin implements VulkanEncoderBridge {
 			vanadium$graphicsReads.markUntracked();
 		}
 		return pass;
+	}
+
+	@Redirect(
+		method = "createRenderPass",
+		at = @At(value = "INVOKE", target = "Lorg/lwjgl/vulkan/KHRDynamicRendering;vkCmdBeginRenderingKHR(Lorg/lwjgl/vulkan/VkCommandBuffer;Lorg/lwjgl/vulkan/VkRenderingInfo;)V")
+	)
+	private void vanadium$applyCoalescedLoadOpClears(VkCommandBuffer cmd, VkRenderingInfo info) {
+		if (vanadium$injectClearColor) {
+			VkRenderingAttachmentInfo.Buffer colors = info.pColorAttachments();
+			if (colors != null && colors.remaining() > 0) {
+				VkRenderingAttachmentInfo c0 = colors.get(colors.position());
+				c0.loadOp(VK10.VK_ATTACHMENT_LOAD_OP_CLEAR);
+				c0.clearValue().color()
+					.float32(0, vanadium$injectClearR)
+					.float32(1, vanadium$injectClearG)
+					.float32(2, vanadium$injectClearB)
+					.float32(3, vanadium$injectClearA);
+			}
+		}
+		if (vanadium$injectClearDepth) {
+			VkRenderingAttachmentInfo depth = info.pDepthAttachment();
+			if (depth != null) {
+				depth.loadOp(VK10.VK_ATTACHMENT_LOAD_OP_CLEAR);
+				depth.clearValue().depthStencil().depth(vanadium$injectClearDepthVal).stencil(0);
+			}
+		}
+		KHRDynamicRendering.vkCmdBeginRenderingKHR(cmd, info);
 	}
 
 	@Unique
@@ -568,6 +852,13 @@ abstract class VulkanCommandEncoderMixin implements VulkanEncoderBridge {
 				}
 				return suspended;
 			}
+			if (singleColor && cNoClear && dView != null && !dNoClear) {
+				VulkanRenderPass resumedClear = vanadium$tryResumeWithInPassDepthClear(
+					cView, dView, area, (float) dAtt.clearValue().getAsDouble());
+				if (resumedClear != null) {
+					return resumedClear;
+				}
+			}
 			vanadium$finishSuspendedPass();
 		}
 		if (VulkanDiagTracker.ENABLED) {
@@ -584,12 +875,14 @@ abstract class VulkanCommandEncoderMixin implements VulkanEncoderBridge {
 	@Inject(method = "endCommandBuffer", at = @At("HEAD"))
 	private void vanadium$flushBeforeEndCommandBuffer(CallbackInfo ci) {
 		vanadium$finishSuspendedPass();
+		vanadium$flushPendingClears(false);
 		vanadium$flushBarriers();
 	}
 
 	@Inject(method = {"waitSemaphore", "signalSemaphore", "execute", "writeTimestamp"}, at = @At("HEAD"))
 	private void vanadium$finishSuspendedBeforeQueueOp(CallbackInfo ci) {
 		vanadium$finishSuspendedPass();
+		vanadium$flushPendingClears(false);
 	}
 
 	/**
@@ -598,7 +891,7 @@ abstract class VulkanCommandEncoderMixin implements VulkanEncoderBridge {
 	 * End any lazily suspended dynamic render pass first so the barrier is never recorded illegally
 	 * inside an open {@code vkCmdBeginRenderingKHR} (VUID-vkCmdPipelineBarrier-renderPass-06189).
 	 */
-	@Inject(method = "textureInitCommandBuffer", at = @At("HEAD"), require = 0)
+	@Inject(method = {"textureInitCommandBuffer", "objectInitCommandBuffer"}, at = @At("HEAD"), require = 0)
 	private void vanadium$finishSuspendedBeforeTextureInit(CallbackInfoReturnable<VkCommandBuffer> cir) {
 		vanadium$finishSuspendedPass();
 	}
@@ -610,8 +903,8 @@ abstract class VulkanCommandEncoderMixin implements VulkanEncoderBridge {
 	 */
 	@ModifyReturnValue(method = "commandBuffer", at = @At("RETURN"))
 	private VkCommandBuffer vanadium$onCommandBuffer(VkCommandBuffer cmd) {
-		VulkanNativeLowLatency.onRenderStart();
-		vanadium$writeFrameStartTimestamp(cmd);
+		boolean nativeReflex = VulkanNativeLowLatency.onRenderStart();
+		if (!nativeReflex || VANADIUM$DIAG_TIMESTAMPS) vanadium$writeFrameStartTimestamp(cmd);
 		return cmd;
 	}
 
@@ -620,9 +913,9 @@ abstract class VulkanCommandEncoderMixin implements VulkanEncoderBridge {
 		if (vanadium$tsStartWritten || vanadium$tsUnsupported) {
 			return;
 		}
-		if (VanadiumCommon.config().backendVulkanLowLatency != VanadiumConfig.VulkanLowLatencyMode.REFLEX
-			|| VulkanLowLatencyRuntime.driverPacesFrame()) {
-			// Only the emulated Reflex and capped frames read these timestamps. Drivers time frames themselves.
+		if (!VANADIUM$DIAG_TIMESTAMPS
+			&& !VulkanLowLatencyRuntime.wantsHardwareGpuTimestamps(VanadiumCommon.config().backendVulkanLowLatency)) {
+			// Skip hardware timestamp queries when no emulated Reflex path consumes them.
 			return;
 		}
 		if (cmd == null) {
@@ -708,6 +1001,7 @@ abstract class VulkanCommandEncoderMixin implements VulkanEncoderBridge {
 	@Inject(method = "submit", at = @At("HEAD"))
 	private void vanadium$diagSubmitStart(CallbackInfo ci) {
 		vanadium$finishSuspendedPass();
+		vanadium$flushPendingClears(false);
 		VulkanLowLatencyRuntime.registerEncoder(this);
 		// Fallback end timestamp if a frame submitted without blitFromTexture (e.g. minimized/headless).
 		if (vanadium$tsStartWritten) {
@@ -732,17 +1026,28 @@ abstract class VulkanCommandEncoderMixin implements VulkanEncoderBridge {
 		vanadium$submitEnqueueNs[slot] = nowNs;
 		vanadium$submitWasTick[slot] = VanadiumPacerRuntime.frameHadGameTick();
 		vanadium$submitReflexWaited[slot] = vanadium$currentFrameReflexWaited;
-		vanadium$waitDepth = SubmitDepth.select(
+		int targetDepth = SubmitDepth.select(
 			VanadiumCommon.config().backendVulkanThroughputQueue,
 			VulkanModernCapabilities.modernSyncActive()
 				&& VulkanAsyncPresenter.isDeepPipeline()
 				&& VanadiumCommon.config().backendVulkanLowLatency != VanadiumConfig.VulkanLowLatencyMode.ULTRA
 				&& VanadiumPacerRuntime.isUncappedThroughputFrame(),
 			vanadium$currentFrameReflexWaited);
+		// Recheck live blockers at submit. A cap or mode switch can occur during input.
+		if (targetDepth == SubmitDepth.DEEP && VulkanNativeLowLatency.useSpareSlot()
+				&& VanadiumCommon.config().backendVulkanLowLatency == VanadiumConfig.VulkanLowLatencyMode.REFLEX) {
+			targetDepth = SubmitDepth.MAX;
+		}
+		vanadium$waitDepth = SubmitDepth.ramp(vanadium$waitDepth, targetDepth);
 		vanadium$currentFrameReflexWaited = false;
 		if (VulkanDiagTracker.ENABLED) {
 			vanadium$submitStartNs = nowNs;
 		}
+	}
+
+	@Override
+	public boolean vanadium$isGpuBacklogged() {
+		return vanadium$lastSubmitGpuBacklogged;
 	}
 
 	@Unique
@@ -794,6 +1099,51 @@ abstract class VulkanCommandEncoderMixin implements VulkanEncoderBridge {
 		return completedSubmitIndex >= submitIndex;
 	}
 
+	@Unique
+	private boolean vanadium$pollTimeline(long submit, long deadline, long interval) {
+		long nextQuery = System.nanoTime();
+		while (true) {
+			long now = System.nanoTime();
+			if (now >= deadline) return false;
+			if (now >= nextQuery) {
+				if (vanadium$isSubmitCompleteNonBlocking(submit)) return true;
+				nextQuery = now + interval;
+			}
+			Thread.onSpinWait();
+		}
+	}
+
+	@Unique
+	private boolean vanadium$awaitTimelineSlot(long retire, long lastSubmit) {
+		var timing = VulkanNativeLowLatency.timelineEstimator();
+		// Only poll at a sustained high cadence and stop at the first completed value.
+		// A slower frame falls back to the driver with the remaining time budget.
+		long start = System.nanoTime();
+		boolean poll = timing == null ? VulkanNativeLowLatency.pollFastSlot() : timing.shouldPoll(start);
+		if (!poll || !vanadium$pollTimeline(retire, start + (timing == null ? 190_000L : 1_200_000L),
+				timing == null ? 17_000L : 25_000L)) {
+			long remaining = VulkanTimelinePacing.PRE_INPUT_WAIT_BUDGET_NS - (System.nanoTime() - start);
+			if (remaining <= 0L || !awaitSubmitCompletion(retire, remaining)) {
+				if (timing != null) timing.invalidateCompletion();
+				return false;
+			}
+		}
+		if (timing == null) return true;
+		long done = System.nanoTime();
+		long delay = timing.observeCompletion(start, done);
+		if (delay > 0L) {
+			long tickDeadline = VanadiumPacerRuntime.nextTickDeadlineNs();
+			if (tickDeadline < Long.MAX_VALUE) {
+				delay = Math.min(delay, Math.max(0L, tickDeadline - done - 250_000L));
+			}
+		}
+		if (delay > 0L && completedSubmitIndex < lastSubmit && VulkanAsyncPresenter.isSubmitted(lastSubmit)) {
+			// Stop immediately if the newer submission completes. Never wait for it to be published.
+			vanadium$pollTimeline(lastSubmit, done + delay, 30_000L);
+		}
+		return true;
+	}
+
 	@Override
 	public boolean vanadium$awaitPreFrameLowLatency(VanadiumConfig.VulkanLowLatencyMode mode, boolean nextFrameIsTick) {
 		long lastSubmit = currentSubmitIndex - 1L;
@@ -803,7 +1153,12 @@ abstract class VulkanCommandEncoderMixin implements VulkanEncoderBridge {
 		if (mode == VanadiumConfig.VulkanLowLatencyMode.ULTRA) {
 			boolean waited = false;
 			if (!vanadium$isSubmitCompleteNonBlocking(lastSubmit)) {
-				awaitSubmitCompletion(lastSubmit, 5_000_000_000L);
+				vanadium$inPreFrameLowLatency = true;
+				try {
+					awaitSubmitCompletion(lastSubmit, 5_000_000_000L);
+				} finally {
+					vanadium$inPreFrameLowLatency = false;
+				}
 				waited = true;
 			}
 			if (VulkanAsyncPresenter.awaitPresentDone()) {
@@ -813,6 +1168,51 @@ abstract class VulkanCommandEncoderMixin implements VulkanEncoderBridge {
 		}
 		if (mode != VanadiumConfig.VulkanLowLatencyMode.REFLEX) {
 			return false;
+		}
+		if (VulkanDxgiAsyncPresenter.isPreInputRetirementEligible()) {
+			vanadium$currentFrameReflexWaited = false;
+			long budgetRemaining = VulkanTimelinePacing.PRE_INPUT_WAIT_BUDGET_NS
+				- VulkanDxgiAsyncPresenter.lastPreInputSlotWaitNs();
+			if (budgetRemaining <= 0L) {
+				return false;
+			}
+			int depth = SubmitDepth.ramp(vanadium$waitDepth, SubmitDepth.DEEP);
+			long retire = SubmitDepth.retireIndex(currentSubmitIndex + 1L, depth);
+			if (retire <= completedSubmitIndex || VulkanAsyncPresenter.isSubmitFailed()
+					|| !VulkanAsyncPresenter.isSubmitted(retire)) {
+				return false;
+			}
+			vanadium$inPreFrameLowLatency = true;
+			try {
+				long start = System.nanoTime();
+				long pollBudget = Math.min(VulkanDxgiAsyncPresenter.preInputRetirementPollNs(), budgetRemaining);
+				if (!vanadium$pollTimeline(retire, start + pollBudget, 17_000L)) {
+					long remaining = budgetRemaining - (System.nanoTime() - start);
+					if (remaining <= 0L || !awaitSubmitCompletion(retire, remaining)) {
+						VulkanDxgiAsyncPresenter.checkDevice(device.vkDevice());
+						return false;
+					}
+				}
+				return true;
+			} finally {
+				vanadium$inPreFrameLowLatency = false;
+			}
+		}
+		if (VulkanNativeLowLatency.timelinePacing()) {
+			// Wait before input for the slot needed at the end of this frame.
+			// Never advance past the submit depth the encoder can actually reach.
+			vanadium$currentFrameReflexWaited = false;
+			int depth = SubmitDepth.ramp(vanadium$waitDepth, VulkanNativeLowLatency.preInputDepth());
+			long retire = SubmitDepth.retireIndex(currentSubmitIndex + 1L, depth);
+			if (retire <= completedSubmitIndex || !VulkanAsyncPresenter.isSubmitted(retire)) {
+				return false;
+			}
+			vanadium$inPreFrameLowLatency = true;
+			try {
+				return vanadium$awaitTimelineSlot(retire, lastSubmit);
+			} finally {
+				vanadium$inPreFrameLowLatency = false;
+			}
 		}
 		VulkanReflexController ctrl = VulkanLowLatencyRuntime.controller();
 		// Publish previous frame's worker vkQueueSubmit2KHR arrival timestamp (and earlier frame if worker just finished).
@@ -882,11 +1282,26 @@ abstract class VulkanCommandEncoderMixin implements VulkanEncoderBridge {
 		at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vulkan/VulkanQueue$Submission;close()V")
 	)
 	private void vanadium$asyncQueueSubmit(VulkanQueue.Submission submission, Operation<Void> original) {
-		if (VulkanAsyncPresenter.isAsyncSubmitEnabled()) {
-			VulkanAsyncPresenter.enqueueSubmit(submission, currentSubmitIndex);
+		if (VulkanAsyncPresenter.isAsyncSubmitEnabled()
+			&& (VANADIUM$DXGI_ASYNC_SUBMIT || !VulkanDxgiAsyncPresenter.ownsCurrentFrame())) {
+			try {
+				VulkanAsyncPresenter.enqueueSubmit(submission, currentSubmitIndex);
+			} catch (Throwable t) {
+				if ((Object) submission instanceof VulkanSubmissionSingleStage stage) {
+					stage.vanadium$abandonSubmission();
+				}
+				throw t;
+			}
 			return;
 		}
-		VulkanAsyncPresenter.awaitIdle();
+		try {
+			VulkanAsyncPresenter.awaitIdle();
+		} catch (Throwable t) {
+			if ((Object) submission instanceof VulkanSubmissionSingleStage stage) {
+				stage.vanadium$abandonSubmission();
+			}
+			throw t;
+		}
 		original.call(submission);
 		VulkanAsyncPresenter.recordDirectSubmitArrival(currentSubmitIndex, System.nanoTime());
 	}
@@ -894,6 +1309,10 @@ abstract class VulkanCommandEncoderMixin implements VulkanEncoderBridge {
 	@Inject(method = "submit", at = @At("RETURN"))
 	private void vanadium$diagSubmitEnd(CallbackInfo ci) {
 		VulkanNativeLowLatency.onRenderSubmitted();
+		// Publish aggregated blocking-wait status for this submit (so unrelated already-complete
+		// fence polls such as MappableRingBuffer.currentBuffer() never erase real GPU backlog).
+		vanadium$lastSubmitGpuBacklogged = vanadium$submitSawGpuBlock;
+		vanadium$submitSawGpuBlock = false;
 		if (vanadium$tsPool != 0L) {
 			// submit() just waited for this timeline value before recycling the command pool.
 			long retiredSubmit = currentSubmitIndex - vanadium$waitDepth;
@@ -949,14 +1368,49 @@ abstract class VulkanCommandEncoderMixin implements VulkanEncoderBridge {
 	@Inject(method = "destroy", at = @At("HEAD"))
 	private void vanadium$drainAsyncQueueOnDestroy(CallbackInfo ci) {
 		vanadium$finishSuspendedPass();
+		vanadium$pendingClearColorTex = null;
+		vanadium$pendingClearDepthTex = null;
 		VulkanLowLatencyRuntime.unregisterEncoder(this);
-		VulkanAsyncPresenter.awaitIdle();
-		VulkanAsyncPresenter.resetSubmittedIndex();
+		Throwable drainErr = null;
+		try {
+			VulkanAsyncPresenter.awaitIdle();
+		} catch (Throwable t) {
+			drainErr = t;
+		}
+		// Stop and fence off the DXGI presenter worker BEFORE resetting submitted-index/failure flags
+		// so a waiting worker always observes true submitFailed / gpuDrainTimedOut state and never
+		// touches the encoder's timeline semaphore after vanilla destroy() frees it.
+		try {
+			VulkanDxgiAsyncPresenter.ensureWorkerVulkanStoppedForShutdown(com.vanadium.render.backend.VulkanQueueWait.TEARDOWN_WAIT_NS);
+		} catch (Throwable stopErr) {
+			if (drainErr != null) {
+				stopErr.addSuppressed(drainErr);
+			}
+			throw stopErr;
+		}
+		if (VulkanAsyncPresenter.isIdle()) {
+			VulkanAsyncPresenter.resetSubmittedIndex();
+		}
+		if (drainErr != null) {
+			if (!VulkanAsyncPresenter.isIdle()) {
+				if (drainErr instanceof RuntimeException re) throw re;
+				if (drainErr instanceof Error e) throw e;
+				throw new IllegalStateException("Vulkan async presenter did not go idle before encoder destroy", drainErr);
+			}
+			VanadiumCommon.LOGGER.warn("Vulkan encoder destroy observed prior async failure after lanes idled: {}", drainErr.toString());
+		}
+		// Vanilla destroy() immediately calls submissionBuilder.close() without ending any open
+		// command buffer (e.g. a timestamp or upload recorded before Minecraft.close()), which
+		// causes vkQueueSubmit2KHR to fail with VK_ERROR_UNKNOWN on recording-state command buffers.
+		if (currentCommandBuffer != null && currentRenderPass == null) {
+			endCommandBuffer();
+		}
 	}
 
 	@Inject(method = "getTimestampNow", at = @At("HEAD"))
 	private void vanadium$drainAsyncQueueOnTimestamp(CallbackInfoReturnable<Long> cir) {
 		vanadium$finishSuspendedPass();
+		vanadium$flushPendingClears(false);
 		VulkanAsyncPresenter.awaitIdle();
 	}
 
@@ -1056,9 +1510,18 @@ abstract class VulkanCommandEncoderMixin implements VulkanEncoderBridge {
 			}
 			throw new IllegalStateException("Cannot wait on a fence for the current submit");
 		}
+		long awaitSubNs = 0L;
 		if (timeoutNs != 0L) {
 			// Never wait on a timeline value whose vkQueueSubmit2KHR is still queued on the worker.
+			boolean recordSubWait = !vanadium$inPreFrameLowLatency && FrameStallDiagnostics.isEnabled() && RenderSystem.isOnRenderThread();
+			long as0 = (VulkanDiagTracker.ENABLED || recordSubWait) ? System.nanoTime() : 0L;
 			VulkanAsyncPresenter.awaitSubmitted(submitIndex);
+			if (as0 != 0L) {
+				awaitSubNs = System.nanoTime() - as0;
+				if (recordSubWait && awaitSubNs > 0L) {
+					FrameStallDiagnostics.addFenceWaitNs(awaitSubNs);
+				}
+			}
 			// N-2 has usually retired already: one counter query skips MemoryStack + vkWaitSemaphores.
 			long completed = vanadium$querySubmitCounter();
 			if (completed > completedSubmitIndex) {
@@ -1066,7 +1529,7 @@ abstract class VulkanCommandEncoderMixin implements VulkanEncoderBridge {
 			}
 			if (completedSubmitIndex >= submitIndex) {
 				if (VulkanDiagTracker.ENABLED) {
-					VulkanDiagTracker.recordWaitSem(System.nanoTime() - waitStartNs);
+					VulkanDiagTracker.recordWaitSemSplit(System.nanoTime() - waitStartNs, awaitSubNs, 0L);
 				}
 				return true;
 			}
@@ -1095,6 +1558,7 @@ abstract class VulkanCommandEncoderMixin implements VulkanEncoderBridge {
 				}
 			}
 		}
+		long blockStartNs = timeoutNs != 0L ? System.nanoTime() : 0L;
 		try (MemoryStack stack = MemoryStack.stackPush()) {
 			VkSemaphoreWaitInfo waitInfo = VkSemaphoreWaitInfo.calloc(stack)
 				.sType$Default()
@@ -1104,18 +1568,30 @@ abstract class VulkanCommandEncoderMixin implements VulkanEncoderBridge {
 			int res = VK12.vkWaitSemaphores(device.vkDevice(), waitInfo, timeoutNs);
 			VulkanUtils.crashIfFailure(device, res, "Failed to wait for semaphore");
 			boolean done = res == VK12.VK_SUCCESS;
+			long vkDoneNs = (timeoutNs != 0L || VulkanDiagTracker.ENABLED) ? System.nanoTime() : 0L;
 			if (done) {
 				if (timeoutNs != 0L) {
+					long blockedNs = vkDoneNs - blockStartNs;
+					if (blockedNs >= 100_000L && !vanadium$inPreFrameLowLatency) {
+						vanadium$submitSawGpuBlock = true;
+					}
+					if (!vanadium$inPreFrameLowLatency && FrameStallDiagnostics.isEnabled() && RenderSystem.isOnRenderThread()) {
+						FrameStallDiagnostics.addFenceWaitNs(blockedNs);
+					}
 					int wSlot = (int) (submitIndex & 3L);
 					vanadium$awaitBlockSubmitId[wSlot] = submitIndex;
-					vanadium$awaitBlockReturnNs[wSlot] = System.nanoTime();
+					vanadium$awaitBlockReturnNs[wSlot] = vkDoneNs;
 				}
 				if (submitIndex > completedSubmitIndex) {
 					completedSubmitIndex = submitIndex;
 				}
+			} else if (timeoutNs != 0L && !vanadium$inPreFrameLowLatency
+					&& FrameStallDiagnostics.isEnabled() && RenderSystem.isOnRenderThread()) {
+				FrameStallDiagnostics.addFenceWaitNs(vkDoneNs - blockStartNs);
 			}
 			if (VulkanDiagTracker.ENABLED) {
-				VulkanDiagTracker.recordWaitSem(System.nanoTime() - waitStartNs);
+				long vkDur = timeoutNs != 0L ? (vkDoneNs - blockStartNs) : 0L;
+				VulkanDiagTracker.recordWaitSemSplit(vkDoneNs - waitStartNs, awaitSubNs, vkDur);
 			}
 			return done;
 		}
@@ -1203,19 +1679,20 @@ abstract class VulkanCommandEncoderMixin implements VulkanEncoderBridge {
 
 	@Inject(method = "writeToBuffer", at = @At("HEAD"), cancellable = true)
 	private void vanadium$syncBeforeWriteBuffer(GpuBufferSlice slice, ByteBuffer data, CallbackInfo ci) {
+		VulkanGpuBuffer dst = slice != null && slice.buffer() instanceof VulkanGpuBuffer vk ? vk : null;
+		long length = data != null ? data.remaining() : slice != null ? slice.length() : TransferRangeTracker.WHOLE;
+		if (VulkanModernCapabilities.modernSyncActive() && dst != null && data != null && length == 0L && slice.length() >= 0L) {
+			// VUID-VkBufferCopy-size-01988 forbids size == 0 in vkCmdCopyBuffer; a zero-byte write is a no-op
+			// and must not unnecessarily close a lazily suspended dynamic render pass.
+			ci.cancel();
+			return;
+		}
 		vanadium$finishSuspendedPass();
 		if (!VulkanModernCapabilities.modernSyncActive()) {
 			return;
 		}
-		VulkanGpuBuffer dst = slice != null && slice.buffer() instanceof VulkanGpuBuffer vk ? vk : null;
 		long dstHandle = dst != null ? dst.vkBuffer() : 0L;
 		long dstOffset = slice != null ? slice.offset() : 0L;
-		long length = data != null ? data.remaining() : slice != null ? slice.length() : TransferRangeTracker.WHOLE;
-		if (dst != null && data != null && length == 0L && slice.length() >= 0L) {
-			// VUID-VkBufferCopy-size-01988 forbids size == 0 in vkCmdCopyBuffer; a zero-byte write is a no-op.
-			ci.cancel();
-			return;
-		}
 		vanadium$syncBeforeTransfer(-1L, 0L, dstHandle, dstOffset, length, false);
 		if (dst != null && data != null && length > 0L) {
 			long scratch = vanadium$scratch();
@@ -1259,6 +1736,7 @@ abstract class VulkanCommandEncoderMixin implements VulkanEncoderBridge {
 	private void vanadium$syncBeforeWriteTexture(GpuTexture texture, ByteBuffer data, int mip, int depthOrLayer,
 												 int x, int y, int width, int height, CallbackInfo ci) {
 		vanadium$finishSuspendedPass();
+		vanadium$flushPendingClears(false);
 		if (VulkanModernCapabilities.modernSyncActive()) {
 			// Whole image: sub-rectangle writes share one layout and are not split by range.
 			long handle = texture instanceof VulkanGpuTexture vk ? vk.vkImage() : 0L;
@@ -1323,14 +1801,112 @@ abstract class VulkanCommandEncoderMixin implements VulkanEncoderBridge {
 		}
 	}
 
-	// --- Texture copies & clears: flush pending writes first, then defer an untracked transfer barrier ---
+	// --- Texture copies & clears: coalesce full-target clears into next render pass loadOp=CLEAR ---
 
-	@Inject(method = {"copyBufferToTexture", "copyTextureToTexture",
-		"clearColorTexture", "clearDepthTexture",
-		"clearColorAndDepthTextures"},
-		at = @At("HEAD"))
+	@Inject(method = "clearColorTexture", at = @At("HEAD"), cancellable = true)
+	private void vanadium$deferFullColorClear(GpuTexture texture, org.joml.Vector4fc color, CallbackInfo ci) {
+		vanadium$finishSuspendedPass();
+		if (vanadium$canDeferFullClear(texture) && currentRenderPass == null && color != null) {
+			if (vanadium$pendingClearColorTex != null && vanadium$pendingClearColorTex != texture) {
+				vanadium$flushPendingClears(false);
+			}
+			vanadium$pendingClearColorTex = texture;
+			vanadium$pendingClearR = color.x();
+			vanadium$pendingClearG = color.y();
+			vanadium$pendingClearB = color.z();
+			vanadium$pendingClearA = color.w();
+			ci.cancel();
+			return;
+		}
+		vanadium$flushPendingClears(false);
+		if (VulkanModernCapabilities.modernSyncActive()) {
+			vanadium$flushBarriers();
+		}
+	}
+
+	@Inject(method = "clearDepthTexture", at = @At("HEAD"), cancellable = true)
+	private void vanadium$deferFullDepthClear(GpuTexture texture, double depth, CallbackInfo ci) {
+		if (vanadium$canDeferFullClear(texture) && currentRenderPass == null) {
+			// Keep a compatible suspended pass open so the next matching pass can clear depth
+			// in-place via vkCmdClearAttachments instead of ending and reopening dynamic rendering.
+			boolean keepSuspended = VANADIUM$IN_PASS_DEPTH_CLEAR
+				&& vanadium$suspendedPass != null
+				&& vanadium$pendingClearColorTex == null
+				&& (vanadium$pendingClearDepthTex == null || vanadium$pendingClearDepthTex == texture)
+				&& vanadium$suspendedDepthView != null
+				&& vanadium$suspendedDepthView.texture() == texture
+				&& vanadium$isFullTextureArea(vanadium$suspendedDepthView, vanadium$suspendedRenderArea);
+			if (!keepSuspended) {
+				vanadium$finishSuspendedPass();
+			}
+			if (vanadium$pendingClearDepthTex != null && vanadium$pendingClearDepthTex != texture) {
+				vanadium$flushPendingClears(false);
+			}
+			vanadium$pendingClearDepthTex = texture;
+			vanadium$pendingClearDepth = depth;
+			ci.cancel();
+			return;
+		}
+		vanadium$finishSuspendedPass();
+		vanadium$flushPendingClears(false);
+		if (VulkanModernCapabilities.modernSyncActive()) {
+			vanadium$flushBarriers();
+		}
+	}
+
+	@Inject(
+		method = "clearColorAndDepthTextures(Lcom/mojang/blaze3d/textures/GpuTexture;Lorg/joml/Vector4fc;Lcom/mojang/blaze3d/textures/GpuTexture;D)V",
+		at = @At("HEAD"),
+		cancellable = true
+	)
+	private void vanadium$deferFullColorAndDepthClear(GpuTexture colorTex, org.joml.Vector4fc color,
+													  GpuTexture depthTex, double depth, CallbackInfo ci) {
+		vanadium$finishSuspendedPass();
+		if (vanadium$canDeferFullClear(colorTex) && vanadium$canDeferFullClear(depthTex)
+			&& currentRenderPass == null && color != null) {
+			if ((vanadium$pendingClearColorTex != null && vanadium$pendingClearColorTex != colorTex)
+				|| (vanadium$pendingClearDepthTex != null && vanadium$pendingClearDepthTex != depthTex)) {
+				vanadium$flushPendingClears(false);
+			}
+			vanadium$pendingClearColorTex = colorTex;
+			vanadium$pendingClearR = color.x();
+			vanadium$pendingClearG = color.y();
+			vanadium$pendingClearB = color.z();
+			vanadium$pendingClearA = color.w();
+			vanadium$pendingClearDepthTex = depthTex;
+			vanadium$pendingClearDepth = depth;
+			ci.cancel();
+			return;
+		}
+		vanadium$flushPendingClears(false);
+		if (VulkanModernCapabilities.modernSyncActive()) {
+			vanadium$flushBarriers();
+		}
+	}
+
+	@Inject(
+		method = {"copyBufferToTexture", "copyTextureToTexture"},
+		at = @At("HEAD")
+	)
 	private void vanadium$syncBeforeDependentTransfer(CallbackInfo ci) {
 		vanadium$finishSuspendedPass();
+		vanadium$flushPendingClears(false);
+		if (VulkanModernCapabilities.modernSyncActive()) {
+			vanadium$flushBarriers();
+		}
+	}
+
+	@Inject(
+		method = {
+			"clearColorAndDepthTextures(Lcom/mojang/blaze3d/textures/GpuTexture;Lorg/joml/Vector4fc;Lcom/mojang/blaze3d/textures/GpuTexture;DIIII)V",
+			"clearColorAndDepthTextures(Lcom/mojang/blaze3d/textures/GpuTexture;Lorg/joml/Vector4fc;Lcom/mojang/blaze3d/textures/GpuTexture;DIIIII)V"
+		},
+		at = @At("HEAD"),
+		require = 0
+	)
+	private void vanadium$syncBeforeRectClear(CallbackInfo ci) {
+		vanadium$finishSuspendedPass();
+		vanadium$flushPendingClears(false);
 		if (VulkanModernCapabilities.modernSyncActive()) {
 			vanadium$flushBarriers();
 		}
@@ -1368,6 +1944,7 @@ abstract class VulkanCommandEncoderMixin implements VulkanEncoderBridge {
 	)
 	private void vanadium$syncBeforeReadback(CallbackInfo ci) {
 		vanadium$finishSuspendedPass();
+		vanadium$flushPendingClears(false);
 		if (VulkanModernCapabilities.modernSyncActive()) {
 			vanadium$flushBarriers();
 		}

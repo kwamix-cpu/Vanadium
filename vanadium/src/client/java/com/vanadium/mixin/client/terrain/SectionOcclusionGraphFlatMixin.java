@@ -38,28 +38,60 @@ abstract class SectionOcclusionGraphFlatMixin implements FlatGraphAccess {
 	@Shadow private void scheduleFullUpdate(CameraRenderState camera) { throw new AssertionError(); }
 	@Shadow private void runPartialUpdate(CameraRenderState camera, LongSet loadedExpected) { throw new AssertionError(); }
 	@Unique private volatile FlatSectionGraph vanadium$graph;
+	@Unique private FlatSectionGraph vanadium$pendingReuse;
 
 	@Override
 	public FlatSectionGraph vanadium$flatGraph() {
 		return vanadium$graph;
 	}
 
-	@Inject(method = "waitAndReset", at = @At("HEAD"))
-	private void vanadium$close(ViewArea area, CallbackInfo ci) {
-		FlatSectionGraph old = vanadium$graph;
-		vanadium$graph = null;
-		if (old != null) old.close();
-	}
-
-	@Inject(method = "waitAndReset", at = @At("RETURN"))
-	private void vanadium$attach(ViewArea area, CallbackInfo ci) {
+	@Unique
+	private static RotatingSectionStorageFastAccess vanadium$storageFor(ViewArea area) {
 		var cfg = VanadiumCommon.config();
 		if (cfg.terrainFastOcclusionGraph && cfg.terrainAsyncGraphUpdates && cfg.terrainFastFrustumAndGrid
 				&& area instanceof ViewAreaStorageAccessor view
 				&& (Object) view.vanadium$sectionStorage() instanceof RotatingSectionStorageFastAccess storage
 				&& storage.vanadium$values() != null) {
-			vanadium$graph = new FlatSectionGraph((SectionOcclusionGraph) (Object) this, storage);
+			return storage;
 		}
+		return null;
+	}
+
+	@Inject(method = "waitAndReset", at = @At("HEAD"))
+	private void vanadium$close(ViewArea area, CallbackInfo ci) {
+		// Clean up any stalled reuse candidate if a previous vanilla waitAndReset threw.
+		FlatSectionGraph stale = vanadium$pendingReuse;
+		vanadium$pendingReuse = null;
+		if (stale != null) stale.close();
+
+		FlatSectionGraph old = vanadium$graph;
+		vanadium$graph = null;
+		if (old == null) return;
+		if (vanadium$storageFor(area) != null && old.cancelForReset()) {
+			// Hold the parked worker until vanilla waitAndReset completes cleanly at RETURN.
+			vanadium$pendingReuse = old;
+			return;
+		}
+		old.close();
+	}
+
+	@Inject(method = "waitAndReset", at = @At("RETURN"))
+	private void vanadium$attach(ViewArea area, CallbackInfo ci) {
+		FlatSectionGraph pending = vanadium$pendingReuse;
+		vanadium$pendingReuse = null;
+		RotatingSectionStorageFastAccess storage = vanadium$storageFor(area);
+		if (storage == null) {
+			if (pending != null) pending.close();
+			return;
+		}
+		if (pending != null) {
+			if (pending.finishReset(storage)) {
+				vanadium$graph = pending;
+				return;
+			}
+			pending.close();
+		}
+		vanadium$graph = new FlatSectionGraph((SectionOcclusionGraph) (Object) this, storage);
 	}
 
 	// Keep the vanilla load/empty diffs, camera-capture check and movement/FOV/smartCull invalidation.

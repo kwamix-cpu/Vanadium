@@ -28,13 +28,18 @@ abstract class SilentChunkChangesMixin implements ChunkResave.Chunk {
 	@Override
 	public void vanadium$skippedSave() {
 		vanadium$skipped = true;
+		if ((Object) this instanceof ChunkResave.Inhabited inhabited) {
+			inhabited.vanadium$clearInhabitedChanged();
+		}
 	}
 
 	@Override
 	public boolean vanadium$takeSilentChanges() {
 		if (!vanadium$skipped) return false;
+		boolean inhabitedChanged = (Object) this instanceof ChunkResave.Inhabited inhabited
+			&& inhabited.vanadium$takeInhabitedChanged();
 		// Without changes it may still get some after this, for example when the game was only paused.
-		if (tickersInLevel.isEmpty() && !vanadium$changed(blockTicks) && !vanadium$changed(fluidTicks)) return false;
+		if (!inhabitedChanged && tickersInLevel.isEmpty() && !vanadium$changed(blockTicks) && !vanadium$changed(fluidTicks)) return false;
 		vanadium$skipped = false;
 		return true;
 	}

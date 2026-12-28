@@ -1,5 +1,6 @@
 package com.vanadium.render.culling;
 
+import com.vanadium.visuals.IrisCompatService;
 import com.vanadium.VanadiumCommon;
 import com.vanadium.core.config.VanadiumConfig;
 import com.vanadium.core.culling.LeafCullingPolicy;
@@ -187,7 +188,8 @@ public final class BlockStateCullingManager {
         double nx = pose.m20(), ny = pose.m21(), nz = pose.m22();
         double length = Math.sqrt(nx * nx + ny * ny + nz * nz);
         double dot = -pose.m30() * nx - pose.m31() * ny - pose.m32() * nz;
-        return Double.isFinite(dot) && length > 0 && dot < -.125 * length;
+        return Double.isFinite(dot) && length > 0 && dot < -.125 * length
+                && !IrisCompatService.INSTANCE.renderingShadowPass();
     }
     public static boolean decorationHidden(Entity entity) {
         VanadiumConfig cfg = VanadiumCommon.config();
@@ -197,6 +199,7 @@ public final class BlockStateCullingManager {
         if (entity instanceof ItemFrame frame && cfg.itemFrameCulling) facing = frame.getDirection();
         else if (entity instanceof Painting painting && cfg.paintingBackfaceCulling) facing = painting.getDirection();
         else return false;
+        if (IrisCompatService.INSTANCE.renderingShadowPass()) return false;
         Camera camera = Minecraft.getInstance().gameRenderer.mainCamera();
         // A decoration has a real back and edges. Back-facing alone is never enough to hide it.
         double dot = (camera.position().x - entity.getX()) * facing.getStepX()

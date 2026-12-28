@@ -16,8 +16,11 @@ abstract class ChunkTicketBacklogMixin implements ChunkLoadParallelism.Backlog {
 
 	@Override
 	public int vanadium$backlog() {
+		if (!(queue instanceof ChunkTaskPriorityQueueAccessor acc)) {
+			return 0;
+		}
 		int waiting = 0;
-		for (Map<?, ?> level : ((ChunkTaskPriorityQueueAccessor) queue).vanadium$levels()) waiting += level.size();
+		for (Map<?, ?> level : acc.vanadium$levels()) waiting += level.size();
 		return waiting;
 	}
 }

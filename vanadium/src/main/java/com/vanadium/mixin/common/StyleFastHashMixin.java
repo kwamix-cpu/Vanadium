@@ -30,8 +30,9 @@ abstract class StyleFastHashMixin {
 	@Shadow @Final @Nullable HoverEvent hoverEvent;
 	@Shadow @Final @Nullable String insertion;
 
+	// Single-int benign-race cache (String.hashCode pattern): another thread can never observe a
+	// "computed=true" flag ahead of a zero cachedHash. True zero hashes recompute without allocation.
 	@Unique private int vanadium$cachedHash;
-	@Unique private boolean vanadium$hashComputed;
 
 	/**
 	 * @author Vanadium
@@ -40,10 +41,14 @@ abstract class StyleFastHashMixin {
 	 */
 	@Overwrite
 	public int hashCode() {
-		if (this.vanadium$hashComputed) {
-			return this.vanadium$cachedHash;
+		// HoverEvent.ShowText can wrap a MutableComponent and ClickEvent.Custom can hold mutable NBT,
+		// so only cache styles without hover or click events.
+		boolean cacheable = this.hoverEvent == null && this.clickEvent == null;
+		int h = cacheable ? this.vanadium$cachedHash : 0;
+		if (h != 0) {
+			return h;
 		}
-		int h = 1;
+		h = 1;
 		h = 31 * h + Objects.hashCode(this.color);
 		h = 31 * h + Objects.hashCode(this.shadowColor);
 		h = 31 * h + Objects.hashCode(this.bold);
@@ -54,8 +59,9 @@ abstract class StyleFastHashMixin {
 		h = 31 * h + Objects.hashCode(this.clickEvent);
 		h = 31 * h + Objects.hashCode(this.hoverEvent);
 		h = 31 * h + Objects.hashCode(this.insertion);
-		this.vanadium$cachedHash = h;
-		this.vanadium$hashComputed = true;
+		if (cacheable && h != 0) {
+			this.vanadium$cachedHash = h;
+		}
 		return h;
 	}
 }

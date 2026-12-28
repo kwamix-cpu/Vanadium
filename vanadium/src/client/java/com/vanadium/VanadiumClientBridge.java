@@ -102,6 +102,8 @@ final class VanadiumClientBridge implements VanadiumSettingsBridge {
 			map.put("setAuroraLimits", (BiConsumer<IntUnaryOperator, BooleanSupplier>)
 				VanadiumPacerRuntime::setAuroraLimits);
 			map.put("ownsAuroraPacing", (BooleanSupplier) VanadiumPacerRuntime::ownsAuroraPacing);
+			map.put("ownsInputSampling", (BooleanSupplier) VanadiumPacerRuntime::ownsInputSampling);
+			map.put("onExternalInputConsumed", (Runnable) VanadiumPacerRuntime::onExternalInputConsumed);
 			map.put("statusLine", (Supplier<String>) VanadiumPacerRuntime::statusLine);
 			return Map.copyOf(map);
 		} catch (Throwable t) {

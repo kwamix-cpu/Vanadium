@@ -9,6 +9,7 @@ import com.vanadium.core.pacing.FrameBudgetPacer;
 import com.vanadium.core.terrain.StagingUploadBudget;
 import com.vanadium.mixin.client.backend.StagingBufferUsageAccessor;
 import com.vanadium.render.pacing.VanadiumPacerRuntime;
+import com.vanadium.render.pacing.FrameStallDiagnostics;
 import com.vanadium.render.pacing.StagingFlushState;
 import com.vanadium.render.terrain.ChunkRenderBatcher;
 import com.vanadium.render.terrain.SectionDispatcherEpoch;
@@ -61,6 +62,7 @@ public abstract class TerrainSectionRenderDispatcherMixin implements SectionDisp
 	@Unique private int vanadium$epoch;
 	@Unique private TerrainUploadQueue vanadium$uploads;
 	@Unique private ExecutorService vanadium$dedicatedChunkPool;
+	@Unique private long vanadium$uploadStartNs;
 
 	@Unique private static final AtomicLong VANADIUM$CHUNK_BUILD_THREAD = new AtomicLong();
 	// Reusable rotated layer order for the paced upload (<= 4 layers; render-thread confined).
@@ -97,8 +99,21 @@ public abstract class TerrainSectionRenderDispatcherMixin implements SectionDisp
 		try {
 			int threads = ChunkBuildExecutor.threads(configured, bufferPool.getFreeBufferCount(),
 				Runtime.getRuntime().availableProcessors());
+			if (configured == 0) {
+				int autoCap = Integer.getInteger("vanadium.chunkBuildAutoCap", 0);
+				if (autoCap > 0 && threads > autoCap) {
+					threads = autoCap;
+				}
+			}
 			ChunkBuildExecutor pool = new ChunkBuildExecutor(threads, r -> {
-				Thread t = new Thread(r, "Vanadium-ChunkBuild-" + VANADIUM$CHUNK_BUILD_THREAD.incrementAndGet());
+				Thread t = new Thread(() -> {
+					com.vanadium.platform.Win32DisplayRuntime.configureBackgroundWorkerThread();
+					try {
+						r.run();
+					} finally {
+						com.vanadium.platform.Win32DisplayRuntime.unregisterBackgroundWorkerThread();
+					}
+				}, "Vanadium-ChunkBuild-" + VANADIUM$CHUNK_BUILD_THREAD.incrementAndGet());
 				t.setDaemon(true);
 				t.setPriority(Thread.NORM_PRIORITY - 1);
 				return t;
@@ -120,6 +135,8 @@ public abstract class TerrainSectionRenderDispatcherMixin implements SectionDisp
 
 	@Inject(method = "uploadTerrainBuffersToGpu", at = @At("HEAD"), cancellable = true)
 	private void vanadium$pacedUploadTerrainBuffers(CallbackInfo ci) {
+		long uplStart = FrameStallDiagnostics.isEnabled() ? System.nanoTime() : 0L;
+		vanadium$uploadStartNs = uplStart;
 		if (this.stagingBuffer instanceof SlabStagingBuffer slabs) {
 			slabs.frameTick(RenderSystem.getDevice().createCommandEncoder());
 		}
@@ -144,6 +161,7 @@ public abstract class TerrainSectionRenderDispatcherMixin implements SectionDisp
 		if (totalStaged == 0 && !DirectMeshletUploads.hasPending()) {
 			if (vanadium$uploads != null) vanadium$uploads.clear();
 			if (!anySkipped && !UberGpuBufferHysteresis.hasExpiredFreeHeaps(System.nanoTime())) {
+				vanadium$uploadStartNs = 0L;
 				ci.cancel();
 			}
 			return;
@@ -161,6 +179,19 @@ public abstract class TerrainSectionRenderDispatcherMixin implements SectionDisp
 			if (!heldLock) {
 				this.copyLock.unlock();
 			}
+			if (ci.isCancelled() && uplStart != 0L) {
+				vanadium$uploadStartNs = 0L;
+				FrameStallDiagnostics.addUploadNs(System.nanoTime() - uplStart);
+			}
+		}
+	}
+
+	@Inject(method = "uploadTerrainBuffersToGpu", at = @At("RETURN"))
+	private void vanadium$endUploadTerrainBuffersDiag(CallbackInfo ci) {
+		long start = vanadium$uploadStartNs;
+		vanadium$uploadStartNs = 0L;
+		if (start != 0L) {
+			FrameStallDiagnostics.addUploadNs(System.nanoTime() - start);
 		}
 	}
 
@@ -247,7 +278,10 @@ public abstract class TerrainSectionRenderDispatcherMixin implements SectionDisp
 				completed = DirectMeshletUploads.drain(overflow ? queue : null, DirectMeshletPolicy.epoch());
 				if (directStart != 0L) budget.recordStreamingWork(directStart, System.nanoTime());
 			} finally {
-				if (overflow) queue.finish(completed);
+				if (overflow) {
+					queue.finish(completed);
+					if (queue.hasBacklog()) budget.recordUploadBacklog();
+				}
 				Arrays.fill(VANADIUM$ROTATED_LAYERS, 0, n, null);
 			}
 			ci.cancel();
@@ -297,6 +331,8 @@ public abstract class TerrainSectionRenderDispatcherMixin implements SectionDisp
 					continue;
 				}
 				if (!emergency && completed != 0 && budget.remainingStreamingHeadroomNs(System.nanoTime()) <= 0L) {
+					// Even a small batch can run out of time between layers.
+					if (!overflow) budget.recordUploadBacklog();
 					break;
 				}
 				boolean createdNewHeap;
@@ -319,12 +355,17 @@ public abstract class TerrainSectionRenderDispatcherMixin implements SectionDisp
 					}
 				}
 				if (chosen) completed |= 1 << layer;
+				stagedUber -= vStaged + iStaged;
 				if (createdNewHeap && !emergency) {
+					if (!overflow && stagedUber > 0) budget.recordUploadBacklog();
 					break;
 				}
 			}
 		} finally {
-			if (overflow) queue.finish(completed);
+			if (overflow) {
+				queue.finish(completed);
+				if (queue.hasBacklog()) budget.recordUploadBacklog();
+			}
 			Arrays.fill(VANADIUM$ROTATED_LAYERS, 0, n, null);
 		}
 		ci.cancel();

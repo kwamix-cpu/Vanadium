@@ -6,7 +6,7 @@ Vanadium is free software under the GNU Lesser General Public License, version 3
 
 It is built on the work of others:
 
-Ephemera 1.13.3, Copyright (c) 2026 Kalib, MIT License (Ephemera-MIT.txt)
+Ephemera 1.14.0, Copyright (c) 2026 Kalib, MIT License (Ephemera-MIT.txt)
   https://github.com/kalibsolomon-pixel/Ephemera
   The code base Vanadium started from. Most of the culling, memory, GUI, pacing, world generation
   and draw submission code is Ephemera's, renamed and changed. That notice covers those parts.

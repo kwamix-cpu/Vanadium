@@ -5,6 +5,7 @@ import com.vanadium.render.gui.GuiElementOrder;
 import com.vanadium.render.gui.GuiFeatures;
 import com.vanadium.render.gui.GuiItemBatchAccess;
 import com.vanadium.render.gui.GuiItemBlitCache;
+import com.vanadium.render.pacing.FrameStallDiagnostics;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
@@ -36,6 +37,21 @@ import java.util.function.Consumer;
 abstract class GuiRendererMixin {
 	@Unique private final GuiItemBlitCache vanadium$itemBlits = new GuiItemBlitCache();
 	@Unique private final GuiDrawCache vanadium$guiDraws = new GuiDrawCache();
+	@Unique private long vanadium$guiRenderStartNs;
+
+	@Inject(method = "render", at = @At("HEAD"))
+	private void vanadium$beginGuiRenderDiag(CallbackInfo ci) {
+		vanadium$guiRenderStartNs = FrameStallDiagnostics.isEnabled() ? System.nanoTime() : 0L;
+	}
+
+	@Inject(method = "render", at = @At("RETURN"))
+	private void vanadium$endGuiRenderDiag(CallbackInfo ci) {
+		long start = vanadium$guiRenderStartNs;
+		vanadium$guiRenderStartNs = 0L;
+		if (start != 0L) {
+			FrameStallDiagnostics.addGuiNs(System.nanoTime() - start);
+		}
+	}
 
 	@Redirect(
 		method = "clearUnusedOversizedItemRenderers",
