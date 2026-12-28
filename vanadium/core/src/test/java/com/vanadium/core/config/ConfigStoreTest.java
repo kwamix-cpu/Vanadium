@@ -122,15 +122,19 @@ final class ConfigStoreTest {
 	}
 
 	@Test
-	void meshShaderTerrainFromAnOlderVersionIsTurnedOffOnce(@TempDir Path dir) throws Exception {
+	void terrainSettingsAlwaysLoadAsTheirDefaults(@TempDir Path dir) throws Exception {
 		Path file = dir.resolve("vanadium.json");
 		ConfigStore store = new ConfigStore(file);
-		Files.writeString(file, "{\"schemaVersion\":2,\"terrainVulkanMeshShaders\":true}", StandardCharsets.UTF_8);
+		Files.writeString(file, "{\"schemaVersion\":3,\"terrainEngineEnabled\":false,\"terrainVulkanMeshShaders\":true,"
+			+ "\"chunkBuilderThreads\":32,\"maxSectionUploadsPerFrameMs\":32,\"backendVulkanModernGpu\":false,\"guiFastLtrText\":false}",
+			StandardCharsets.UTF_8);
 		VanadiumConfig config = store.load();
+		assertTrue(config.terrainEngineEnabled);
 		assertFalse(config.terrainVulkanMeshShaders);
-		config.terrainVulkanMeshShaders = true;
-		store.save(config);
-		assertTrue(store.load().terrainVulkanMeshShaders, "the player's own choice stays");
+		assertEquals(0, config.chunkBuilderThreads);
+		assertEquals(4, config.maxSectionUploadsPerFrameMs);
+		assertTrue(config.backendVulkanModernGpu);
+		assertFalse(config.guiFastLtrText, "other settings stay the player's");
 	}
 
 	@Test

@@ -7,11 +7,13 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
+import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.Set;
 
 /**
  * Atomic, corruption-safe JSON configuration loader/saver.
@@ -21,6 +23,10 @@ public final class ConfigStore {
 	private static final Logger LOGGER = LoggerFactory.getLogger("VanadiumConfig");
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().serializeNulls().create();
 	private static final VanadiumConfig DEFAULTS = new VanadiumConfig();
+
+	/** Kept at their defaults like every {@code terrain} field. */
+	private static final Set<String> LOCKED = Set.of("chunkBuilderThreads", "maxSectionUploadsPerFrameMs", "backendGlDispatchCache",
+		"backendGlNoErrorContext", "backendVulkanDispatchCache", "backendVulkanBufferViewCache", "backendVulkanModernGpu");
 
 	private final Path path;
 
@@ -45,6 +51,7 @@ public final class ConfigStore {
 			}
 			migrate(parsed);
 			sanitize(parsed);
+			lockTerrain(parsed);
 			return parsed;
 		} catch (Exception e) {
 			Path backup = backupCorruptFile();
@@ -111,11 +118,29 @@ public final class ConfigStore {
 		if (c.schemaVersion < 2 && "MAX_FPS".equals(c.setupGoal) && c.backendVulkanLowLatency == VanadiumConfig.VulkanLowLatencyMode.REFLEX) {
 			c.backendVulkanLowLatency = VanadiumConfig.VulkanLowLatencyMode.OFF;
 		}
-		// Until beta.9 mesh shaders were the default, so a saved "on" is not the player's choice.
-		if (c.schemaVersion < 3) c.terrainVulkanMeshShaders = false;
 		if (c.schemaVersion < CURRENT_SCHEMA_VERSION) {
 			c.schemaVersion = CURRENT_SCHEMA_VERSION;
 		}
+	}
+
+	/**
+	 * How terrain is drawn is not a setting: one wrong value there costs frames or breaks the picture.
+	 * Whatever an older version saved goes back to the default. Mesh shaders can be tried with
+	 * {@code -Dvanadium.terrain.meshShaders=true}.
+	 */
+	static void lockTerrain(VanadiumConfig c) {
+		try {
+			for (Field field : VanadiumConfig.class.getFields()) {
+				if (isLocked(field.getName())) field.set(c, field.get(DEFAULTS));
+			}
+		} catch (IllegalAccessException e) {
+			throw new IllegalStateException(e);
+		}
+		c.terrainVulkanMeshShaders = Boolean.getBoolean("vanadium.terrain.meshShaders");
+	}
+
+	static boolean isLocked(String name) {
+		return name.startsWith("terrain") || LOCKED.contains(name);
 	}
 
 	/** Clamps {@code value} to {@code [min, max]}, substituting {@code defaultValue} for NaN and clamping infinities. */

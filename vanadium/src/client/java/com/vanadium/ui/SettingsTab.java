@@ -48,7 +48,6 @@ enum SettingsTab {
 	CULLING("culling", Group.VANADIUM),
 	VISUALS("visuals", Group.VANADIUM),
 	INTERFACE("interface", Group.VANADIUM),
-	RENDERING("rendering", Group.VANADIUM),
 	ENGINE("engine", Group.VANADIUM),
 	DIAGNOSTICS("diagnostics", Group.VANADIUM);
 
@@ -147,7 +146,6 @@ enum SettingsTab {
 				return options;
 			});
 			case PACING -> pacing(r, c, vanilla);
-			case RENDERING -> rendering(r, c, vanilla);
 			case CULLING -> culling(r, c);
 			case VISUALS -> visuals(r, c, vanilla);
 			case INTERFACE -> gui(r, c, vanilla);
@@ -253,35 +251,6 @@ enum SettingsTab {
 		r.add(toggle(c, "borderlessFlipOptimization").enabledWhen(() -> Win32DisplayRuntime.IS_WINDOWS));
 		r.add(toggle(c, "windowsLowLatencyRuntime").enabledWhen(() -> Win32DisplayRuntime.IS_WINDOWS));
 		mouseOptions(r, c);
-	}
-
-	private static void rendering(List<SettingRow> r, VanadiumConfig c, VanillaVideoOptions vanilla) {
-		r.add(new SettingRow.Header("vanadium.section.terrainEngine"));
-		toggles(r, c, "terrainEngineEnabled");
-		r.add(toggle(c, "terrainAnimateOnlyVisibleTextures").dependsOn("terrainEngineEnabled", () -> c.terrainEngineEnabled));
-		r.add(new SettingRow.Header("vanadium.section.chunkBuilding"));
-		vanilla.add(r, vanilla.options.prioritizeChunkUpdates());
-		r.add(slider(c, "chunkBuilderThreads", 0, 32, 1, v -> switch (v.intValue()) {
-			case 0 -> text("vanadium.ui.auto");
-			case 1 -> text("vanadium.unit.thread", v.intValue());
-			default -> text("vanadium.unit.threads", v.intValue());
-		}));
-		r.add(slider(c, "maxSectionUploadsPerFrameMs", 1, 32, 1, v -> text("vanadium.unit.milliseconds", v.intValue())));
-		r.add(SettingRow.Header.advanced("vanadium.section.terrainDrawing"));
-		r.add(toggle(c, "terrainMultiDraw").dependsOn("terrainEngineEnabled", () -> c.terrainEngineEnabled));
-		r.add(toggle(c, "terrainDirectionalFaceCulling").dependsOn("terrainEngineEnabled", () -> c.terrainEngineEnabled));
-		toggles(r, c, "terrainBitmaskMeshing", "terrainDirectMeshing");
-		r.add(toggle(c, "terrainFogOcclusion").dependsOn("terrainEngineEnabled", () -> c.terrainEngineEnabled));
-		r.add(toggle(c, "terrainAsyncGraphUpdates").dependsOn("terrainEngineEnabled", () -> c.terrainEngineEnabled));
-		toggles(r, c, "terrainFastTranslucentSort", "terrainPrefixSumBiomeBlend");
-		r.add(toggle(c, "terrainFastFrustumAndGrid").dependsOn("terrainEngineEnabled", () -> c.terrainEngineEnabled));
-		r.add(toggle(c, "terrainVulkanMeshShaders").dependsOn("terrainEngineEnabled", () -> c.terrainEngineEnabled));
-		r.add(toggle(c, "terrainVulkanGpuCulling").dependsOn(
-			() -> !c.terrainEngineEnabled ? "terrainEngineEnabled" : "terrainVulkanMeshShaders",
-			() -> c.terrainEngineEnabled && c.terrainVulkanMeshShaders));
-		r.add(SettingRow.Header.advanced("vanadium.section.backend"));
-		toggles(r, c, "backendGlDispatchCache", "backendGlNoErrorContext", "backendVulkanDispatchCache",
-			"backendVulkanBufferViewCache", "backendVulkanModernGpu");
 	}
 
 	static SettingRow tearFreeFallback(VanadiumConfig config) {

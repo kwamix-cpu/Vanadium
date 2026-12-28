@@ -116,16 +116,6 @@ final class VanadiumClientBridge implements VanadiumSettingsBridge {
 	public List<VanadiumOptionDescriptor> options() {
 		VanadiumConfig c = VanadiumCommon.config();
 		return List.of(
-			new VanadiumOptionDescriptor("terrainEngineEnabled", "Regional Terrain Engine",
-				"Batches visible terrain sections by region with multi-draw submission.", "Terrain", c.terrainEngineEnabled, restart("terrainEngineEnabled")),
-			new VanadiumOptionDescriptor("terrainVulkanMeshShaders", "Vulkan Mesh Shaders",
-				"Single-pass VK_EXT_mesh_shader Task+Mesh GPU terrain pipeline on supported GPUs.", "Terrain", c.terrainVulkanMeshShaders, restart("terrainVulkanMeshShaders")),
-			new VanadiumOptionDescriptor("terrainDirectionalFaceCulling", "Directional Face Culling",
-				"Skips terrain face buckets facing away from the camera before draw submission.", "Terrain", c.terrainDirectionalFaceCulling, restart("terrainDirectionalFaceCulling")),
-			new VanadiumOptionDescriptor("terrainFogOcclusion", "Fog Occlusion Culling",
-				"Skips terrain sections completely obscured by environmental or render-distance fog.", "Terrain", c.terrainFogOcclusion, restart("terrainFogOcclusion")),
-			new VanadiumOptionDescriptor("terrainAnimateOnlyVisibleTextures", "Animate Visible Sprites Only",
-				"Uploads animated block-atlas textures only when visible in drawn sections or items.", "Terrain", c.terrainAnimateOnlyVisibleTextures, restart("terrainAnimateOnlyVisibleTextures")),
 			new VanadiumOptionDescriptor("entityOcclusionCulling", "Entity Occlusion Culling",
 				"Skips rendering entities hidden behind solid terrain.", "Culling", c.entityOcclusionCulling, restart("entityOcclusionCulling")),
 			new VanadiumOptionDescriptor("blockEntityOcclusionCulling", "Block Entity Occlusion Culling",
@@ -204,11 +194,6 @@ final class VanadiumClientBridge implements VanadiumSettingsBridge {
 	public boolean setBoolean(String key, boolean value) {
 		VanadiumConfig c = VanadiumCommon.config();
 		boolean updated = switch (key) {
-			case "terrainEngineEnabled" -> { c.terrainEngineEnabled = value; yield true; }
-			case "terrainVulkanMeshShaders" -> { c.terrainVulkanMeshShaders = value; yield true; }
-			case "terrainDirectionalFaceCulling" -> { c.terrainDirectionalFaceCulling = value; yield true; }
-			case "terrainFogOcclusion" -> { c.terrainFogOcclusion = value; yield true; }
-			case "terrainAnimateOnlyVisibleTextures" -> { c.terrainAnimateOnlyVisibleTextures = value; yield true; }
 			case "entityOcclusionCulling" -> { c.entityOcclusionCulling = value; yield true; }
 			case "blockEntityOcclusionCulling" -> { c.blockEntityOcclusionCulling = value; yield true; }
 			case "particleCulling" -> { c.particleCulling = value; yield true; }
