@@ -186,7 +186,7 @@ abstract class SettingRow {
 
 	/** Width of the control column on the right of an option row. */
 	static int controlWidth(int rowW) {
-		return Math.max(96, Math.min(170, rowW * 2 / 5));
+		return Math.max(96, Math.min(220, rowW * 2 / 5));
 	}
 
 	/** Live frame-time graph card for the Diagnostics page. */
@@ -199,7 +199,7 @@ abstract class SettingRow {
 	 * {@code query} in the accent color, underlined.
 	 */
 	static void drawHighlighted(Font font, GuiGraphicsExtractor g, String text, int x, int y, int color, String query) {
-		g.text(font, text, x, y, color, false);
+		g.text(font, text, x, y, color, true);
 		if (query.isEmpty() || text.isEmpty()) {
 			return;
 		}
@@ -219,7 +219,7 @@ abstract class SettingRow {
 					int mx = x + font.width(text.substring(0, at));
 					String match = text.substring(at, at + word.length());
 					int mw = font.width(match);
-					g.text(font, match, mx, y, colors.ink, false);
+					g.text(font, match, mx, y, colors.ink, true);
 					g.fill(mx, y + font.lineHeight - 1, mx + mw, y + font.lineHeight, colors.ink);
 				}
 			}
@@ -250,7 +250,7 @@ abstract class SettingRow {
 
 		@Override void render(Host host, GuiGraphicsExtractor g, int x, int y, int w, int mx, int my, boolean hovered) {
 			for (var line : lines) {
-				g.text(host.font(), line, x + 11, y + 5, colors.secondary, false);
+				g.text(host.font(), line, x + 11, y + 5, colors.secondary, true);
 				y += lineHeight;
 			}
 		}
@@ -281,6 +281,7 @@ abstract class SettingRow {
 		}
 
 		static final int GAP = 10;
+		private static final int HEAD_X = 5;
 
 		final Component title;
 		private final boolean labelled;
@@ -331,16 +332,17 @@ abstract class SettingRow {
 			if (!labelled) return;
 			Font font = host.font();
 			int lineY = y + GAP;
-			int textY = UiTheme.centerY(font, lineY, HEIGHT) - 1;
+			int textY = lineY + 5;
 			String raw = headerText();
-			int maxW = w - 13;
+			int maxW = w - 16;
 			if (font != cachedFont || maxW != cachedMaxW) {
 				cachedFont = font;
 				cachedMaxW = maxW;
-				cachedFitted = UiTheme.fit(font, foldable ? (collapsed ? "+  " : "−  ") + raw : raw, maxW);
+				cachedFitted = UiTheme.fit(font, (foldable ? (collapsed ? "+ " : "- ") + raw : raw).toUpperCase(java.util.Locale.ROOT), maxW);
 			}
-			g.text(font, cachedFitted, x + 11, textY, colors.ink, false);
-			g.fill(x + 10, y + GAP + HEIGHT - 1, x + w - 10, y + GAP + HEIGHT, colors.divider);
+			g.text(font, cachedFitted, x + HEAD_X, textY, hovered && foldable ? colors.ink : colors.text, true);
+			VideoSurface.gradient(g, x + HEAD_X, textY + 11, Math.max(4, Math.min(24, font.width(cachedFitted))), 1, 0,
+				colors.marker, colors.marker2 & 0xffffff);
 		}
 	}
 
@@ -539,13 +541,13 @@ abstract class SettingRow {
 		void frame(Host host, GuiGraphicsExtractor g, int x, int y, int w, boolean hovered, int labelRight) {
 			boolean on = enabled();
 			hoverAnim = UiTheme.approach(hoverAnim, hovered && on ? 1.0 : 0.0, host.frameDtSeconds(), 0.005);
-			if (hoverAnim > 0) VideoSurface.draw(g, x + 2, y + 1, w - 4, height() - 2, 6,
+			if (hoverAnim > 0) VideoSurface.draw(g, x, y + 2, w, height() - 4, VideoSurface.BOX,
 				UiTheme.withAlpha(colors.card, hoverAnim), 0);
 			boolean pendingGate = on && gatePending(host);
 			if (binding.modified() || pendingGate) {
 				VideoSurface.draw(g, x + 3, y + BOX_H / 2 - 4, 2, 8, 1, pillColor(on, pendingGate), 0);
 			}
-			int labelX = x + VideoLayout.LABEL_X + indent();
+			int labelX = x + VideoLayout.LABEL_X + indent() + lead();
 			if (parentFieldId != null) {
 				g.fill(x + 7, y, x + 8, y + height() - 1, colors.divider);
 			}
@@ -554,7 +556,7 @@ abstract class SettingRow {
 				String badge = Component.translatable(!pendingGate ? "vanadium.ui.onClose" : gate == Gate.RESTART ? "vanadium.ui.restartShort" : "vanadium.ui.reloadShort").getString();
 				int width = font.width(badge);
 				if (width + 40 < labelRight - labelX) {
-					g.text(font, badge, labelRight - width, UiTheme.centerY(font, y, BOX_H), UiTheme.WARN, false);
+					g.text(font, badge, labelRight - width, UiTheme.centerY(font, y, BOX_H), UiTheme.WARN, true);
 					labelRight -= width + 5;
 				}
 			}
@@ -582,14 +584,19 @@ abstract class SettingRow {
 			return pendingGate ? UiTheme.WARN : colors.marker;
 		}
 
+		/** Room in front of the name for a control that sits there. */
+		int lead() {
+			return 0;
+		}
+
 		int controlX(int x, int w) {
 			return x + w - control.width() - VideoLayout.PAD;
 		}
 	}
 
 	static final class Toggle extends OptionRow<Boolean> {
-		private static final int TRACK_W = 28;
-		private static final int TRACK_H = 14;
+		private static final int TRACK_W = 24;
+		private static final int TRACK_H = 12;
 
 		/** Knob position, 0 = off to 1 = on, eased per frame. */
 		private double knobAnim;
@@ -609,6 +616,11 @@ abstract class SettingRow {
 			enabledWhen(binding::get);
 		}
 
+		@Override
+		int lead() {
+			return TRACK_W + 8;
+		}
+
 		Toggle(Binding<Boolean> binding) {
 			super(binding);
 			// Start at the current value so freshly built pages do not animate their switches.
@@ -620,19 +632,19 @@ abstract class SettingRow {
 			boolean on = Boolean.TRUE.equals(binding.get());
 			boolean active = enabled();
 			knobAnim = UiTheme.approach(knobAnim, on ? 1.0 : 0.0, host.frameDtSeconds(), 0.005);
-			int tx = x + w - TRACK_W - VideoLayout.PAD;
-			frame(host, g, x, y, w, hovered, tx - VideoLayout.PAD);
+			int tx = x + VideoLayout.LABEL_X + indent();
+			frame(host, g, x, y, w, hovered, x + w - VideoLayout.PAD);
 			int ty = y + (BOX_H - TRACK_H) / 2;
-			int track = UiTheme.lerpColor(colors.sunken, colors.marker, active ? knobAnim : knobAnim * .35);
-			int rim = UiTheme.lerpColor(track, colors.text, active ? .45 * (1 - knobAnim) + .18 * hoverAnim : .2);
-			VideoSurface.draw(g, tx, ty, TRACK_W, TRACK_H, 7, track, rim);
+			// The switch is in front of the name: a pill with a soft glow while it is on.
+			if (active && knobAnim > 0) VideoSurface.draw(g, tx - 1, ty - 1, TRACK_W + 2, TRACK_H + 2, 7, UiTheme.withAlpha(colors.marker, .2 * knobAnim), 0);
+			VideoSurface.draw(g, tx, ty, TRACK_W, TRACK_H, 6, UiTheme.lerpColor(colors.off, colors.marker, active ? knobAnim : knobAnim * .35), 0);
 			int knob = TRACK_H - 4;
-			int scale = Minecraft.getInstance().getWindow().getGuiScale();
+			int scale = VideoSurface.unit();
 			float travel = Math.round((TRACK_W - knob - 4) * (float) knobAnim * scale) / (float) scale;
 			g.pose().pushMatrix();
 			g.pose().translate(travel, 0);
 			int kx = tx + 2;
-			VideoSurface.draw(g, kx, ty + 2, knob, knob, 5,
+			VideoSurface.draw(g, kx, ty + 2, knob, knob, 4,
 				active ? UiTheme.lerpColor(colors.secondary, colors.thumb, knobAnim) : colors.muted, 0);
 			g.pose().popMatrix();
 		}
@@ -758,7 +770,7 @@ abstract class SettingRow {
 	}
 
 	static final class Slider<T> extends OptionRow<T> {
-		static final int KNOB_W = 6;
+		static final int KNOB_W = 8;
 		/** Shift+arrow moves this many steps. */
 		private static final int COARSE_STEPS = 5;
 		private static final int STEP_W = 14;
@@ -839,11 +851,6 @@ abstract class SettingRow {
 			valueRoom = Math.max(0, valueBox - 8);
 		}
 
-		@Override
-		int controlX(int x, int w) {
-			return super.controlX(x, w) - (control.drop() == 0 ? valueBox + VideoLayout.PAD : 0);
-		}
-
 		private int trackX(int x, int w) {
 			return controlX(x, w) + 3 + (model.fineControls() ? STEP_W : 0);
 		}
@@ -860,7 +867,7 @@ abstract class SettingRow {
 		}
 
 		private static void stepButton(GuiGraphicsExtractor g, int left, int cy, boolean plus, boolean hover, boolean active) {
-			VideoSurface.draw(g, left, cy - 7, STEP_W, 14, 7, active && hover ? colors.selection : colors.sunken, 0);
+			VideoSurface.draw(g, left, cy - 7, STEP_W, 14, VideoSurface.BOX, active && hover ? colors.selection : 0, 0);
 			int color = !active ? colors.muted : hover ? colors.text : colors.ink;
 			int cx = left + STEP_W / 2;
 			VideoSurface.stroke(g, cx, cy, 3, false, color);
@@ -894,12 +901,12 @@ abstract class SettingRow {
 				cachedValValid = true;
 			}
 			boolean match = showMatch(host, w);
-			int valueLeft = x + w - VideoLayout.PAD - valueBox;
-			int labelRight = control.drop() > 0 ? valueLeft : controlX(x, w) - (match ? MATCH_W + MATCH_GAP : 0);
-			frame(host, g, x, y, w, hovered, labelRight - VideoLayout.PAD);
-			VideoSurface.draw(g, valueLeft, y + 3, valueBox, BOX_H - 6, 4, colors.sunken,
-				dragging ? colors.ink : colors.fieldBorder);
-			VideoFont.centered(g, font, valueText, valueLeft, y, valueBox, BOX_H, active ? colors.text : colors.muted);
+			// The name, the value and then the track, as in Vantage.
+			int valueRight = control.drop() > 0 ? x + w - VideoLayout.PAD
+				: controlX(x, w) - (match ? MATCH_W + MATCH_GAP : 0) - VideoLayout.PAD;
+			frame(host, g, x, y, w, hovered || dragging, valueRight - valueBox);
+			g.text(font, valueText, valueRight - font.width(valueText), UiTheme.centerY(font, y, BOX_H),
+				!active ? colors.muted : dragging || hovered ? colors.text : colors.secondary, true);
 			y += control.drop();
 			hovered &= mouseY >= y;
 			double dt = host.frameDtSeconds();
@@ -912,7 +919,7 @@ abstract class SettingRow {
 				int bx = controlX(x, w) - MATCH_W - MATCH_GAP;
 				boolean over = hovered && overMatch(mouseX, controlX(x, w));
 				boolean selected = value instanceof Integer cap && cap == host.displayHz();
-				VideoSurface.draw(g, bx, cy - 7, MATCH_W, 14, 4, selected ? colors.action : over ? colors.hover : colors.sunken, 0);
+				VideoSurface.draw(g, bx, cy - 7, MATCH_W, 14, VideoSurface.BOX, selected ? colors.action : over ? colors.hover : colors.raised, colors.outline);
 				VideoFont.centered(g, font, "Hz", bx, y, MATCH_W, BOX_H, selected ? colors.onAction : over ? colors.text : colors.ink);
 			}
 			if (model.fineControls()) {
@@ -926,14 +933,14 @@ abstract class SettingRow {
 			int center = knobCenter(tx, tw, frac);
 			// The two end caps meet underneath the grip. Neither end extends past
 			// the grip at the limits, and no background bleeds through the filled arc.
-			int half = KNOB_W / 2 - 1;
+			int half = KNOB_W / 2;
+			int end = UiTheme.lerpColor(colors.marker, colors.marker2, frac);
 			if (center < tx + tw - KNOB_W / 2) {
-				VideoSurface.draw(g, center - half, cy - 2, tx + tw - 1 - center + half, 4, 2,
-					active ? colors.track : colors.tick, 0);
+				VideoSurface.draw(g, center - half, cy - 2, tx + tw - 1 - center + half, 4, 2, colors.track, 0);
 			}
 			if (center > tx + KNOB_W / 2) {
-				VideoSurface.draw(g, tx + 1, cy - 2, center + half - tx - 1, 4, 2,
-					active ? UiTheme.lerpColor(colors.marker, colors.ink, dragGlow) : colors.tick, 0);
+				VideoSurface.gradient(g, tx + 1, cy - 2, center + half - tx - 1, 4, 2,
+					active ? colors.marker : colors.tick, active ? end : colors.tick);
 			}
 			int stops = model.stops();
 			if (stops > 2) {
@@ -952,8 +959,11 @@ abstract class SettingRow {
 					VideoSurface.stroke(g, defX, cy, 2, true, colors.muted);
 				}
 			}
-			VideoSurface.draw(g, center - half, cy - 7, half * 2, 14, half,
-				active ? UiTheme.lerpColor(colors.marker, colors.ink, knobGlow) : colors.muted, 0);
+			// A white knob in a ring of the track's color, with a glow under the pointer.
+			if (knobGlow > 0) VideoSurface.draw(g, center - 6, cy - 6, 12, 12, 6, UiTheme.withAlpha(colors.marker, .25 * knobGlow), 0);
+			VideoSurface.draw(g, center - half, cy - half, half * 2, half * 2, half, active ? end : colors.tick, 0);
+			VideoSurface.draw(g, center - 3, cy - 3, 6, 6, 3,
+				active ? UiTheme.lerpColor(0xffe6ecf5, 0xffffffff, Math.max(knobGlow, dragGlow)) : colors.muted, 0);
 		}
 
 		@Override
@@ -1177,7 +1187,6 @@ abstract class SettingRow {
 			int cy = y + control.drop() + 2;
 			int ch = BOX_H - 4;
 			T current = binding.get();
-			VideoSurface.draw(g, cx, cy, cw, ch, ch / 2, colors.sunken, colors.divider);
 			if (segmented(font, list, cw)) {
 				int count = list.size();
 				int selectedIdx = list.indexOf(current);
@@ -1189,7 +1198,12 @@ abstract class SettingRow {
 					}
 					int pillX = segmentPillX(cx, cw, count, segAnim);
 					int pillW = segmentPillW(cx, cw, count, pillX);
-					VideoSurface.draw(g, pillX, cy + 1, pillW, ch - 2, 9, active ? colors.action : colors.tick, 0);
+					for (int i = 0; i < count; i++) {
+						int left = segmentPillX(cx, cw, count, i);
+						VideoSurface.draw(g, left, cy + 1, segmentPillW(cx, cw, count, left), ch - 2, VideoSurface.BOX, colors.field, 0);
+					}
+					VideoSurface.draw(g, pillX, cy + 1, pillW, ch - 2, VideoSurface.BOX,
+						active ? UiTheme.lerpColor(colors.action, 0xff0f1620, .25) : colors.tick, 0);
 				}
 				for (int i = 0; i < count; i++) {
 					int sx = cx + boundary(cw, count, i);
@@ -1197,7 +1211,7 @@ abstract class SettingRow {
 					boolean selected = i == selectedIdx;
 					boolean over = active && hovered && mouseX >= sx && mouseX < sx + sw && mouseY >= cy && mouseY < cy + ch;
 					if (!selected && over) {
-						VideoSurface.draw(g, sx + 1, cy + 1, sw - 2, ch - 2, 9, colors.hover, 0);
+						VideoSurface.draw(g, sx + 1, cy + 1, sw - 2, ch - 2, VideoSurface.BOX, colors.fieldHover, 0);
 					}
 					Component label = cachedSegmentLabels[i];
 					int color = !active ? colors.muted : selected ? colors.onAction : over ? colors.text : colors.secondary;
@@ -1208,9 +1222,9 @@ abstract class SettingRow {
 			boolean over = active && hovered && mouseY >= cy && mouseY < cy + ch && mouseX >= cx && mouseX < cx + cw;
 			boolean overLeft = over && clickDirection(mouseX, cx) < 0;
 			VideoFont.centered(g, font, "<", cx, cy, VideoLayout.ARROWS / 2, ch,
-				overLeft ? colors.ink : active && hovered ? colors.text : colors.muted);
+				overLeft ? colors.text : active ? colors.ink : colors.muted);
 			VideoFont.centered(g, font, ">", cx + cw - VideoLayout.ARROWS / 2, cy, VideoLayout.ARROWS / 2, ch,
-				over && !overLeft ? colors.ink : active && hovered ? colors.text : colors.muted);
+				over && !overLeft ? colors.text : active ? colors.ink : colors.muted);
 			String text;
 			if (cachedCycleValid && Objects.equals(current, cachedCycleVal)) {
 				text = cachedCycleText;
@@ -1291,7 +1305,7 @@ abstract class SettingRow {
 			return button == InputConstants.MOUSE_BUTTON_LEFT;
 		}
 		@Override void render(Host host, GuiGraphicsExtractor g, int x, int y, int w, int mx, int my, boolean hovered) {
-			VideoSurface.draw(g, x + 4, y + 2, w - 8, BOX_H - 4, 5, colors.sunken, hovered ? colors.marker : colors.border);
+			VideoSurface.draw(g, x + 4, y + 2, w - 8, BOX_H - 4, VideoSurface.BOX, colors.field, hovered ? colors.marker : colors.outline);
 			VideoFont.centered(g, host.font(), title(), x, y, w, BOX_H, colors.ink);
 		}
 	}
@@ -1406,8 +1420,8 @@ abstract class SettingRow {
 			int reviewW = reviewWidth(host.font(), w);
 			if (reviewW > 0) {
 				int rx = x + w - reviewW;
-				VideoSurface.draw(g, rx, y + 2, reviewW - 4, BOX_H - 4, 6, colors.sunken,
-					hovered && mouseX >= rx ? colors.marker : colors.border);
+				VideoSurface.draw(g, rx, y + 2, reviewW - 4, BOX_H - 4, VideoSurface.BOX, colors.field,
+					hovered && mouseX >= rx ? colors.marker : colors.outline);
 				VideoFont.centered(g, host.font(), UiTheme.fit(host.font(), REVIEW.getString(), reviewW - 8),
 					rx, y, reviewW - 4, BOX_H, colors.ink);
 				w -= reviewW;
@@ -1419,8 +1433,8 @@ abstract class SettingRow {
 				feedbackActive = false;
 			}
 			hoverAnim = UiTheme.approach(hoverAnim, hovered ? 1.0 : 0.0, host.frameDtSeconds(), 0.005);
-			VideoSurface.draw(g, x + 4, y + 2, w - 8, BOX_H - 4, 7, UiTheme.lerpColor(colors.raised, colors.hover, hoverAnim),
-				pending ? UiTheme.WARN : showingFeedback ? colors.marker : hovered ? colors.secondary : colors.border);
+			VideoSurface.draw(g, x + 4, y + 2, w - 8, BOX_H - 4, VideoSurface.BOX, UiTheme.lerpColor(colors.raised, colors.hover, hoverAnim),
+				pending ? UiTheme.WARN : showingFeedback ? colors.marker : hovered ? colors.outlineHot : colors.outline);
 			Font font = host.font();
 			Language lang = Language.getInstance();
 			long now = System.nanoTime();
@@ -1595,9 +1609,9 @@ abstract class SettingRow {
 				cachedFont = font;
 			}
 			boolean interactiveTip = truncated || activeHint() != null;
-			if (hovered && interactiveTip) VideoSurface.draw(g, x, y, w, HEIGHT, 7, colors.card, 0);
-			g.text(font, cachedShownLabel, x + 11, ty, colors.secondary, false);
-			g.text(font, cachedShownValue, x + w - 8 - cachedShownValueW, ty, cachedColor, false);
+			if (hovered && interactiveTip) VideoSurface.draw(g, x, y + 2, w, HEIGHT - 4, VideoSurface.BOX, colors.card, 0);
+			g.text(font, cachedShownLabel, x + 11, ty, colors.secondary, true);
+			g.text(font, cachedShownValue, x + w - 8 - cachedShownValueW, ty, cachedColor, true);
 		}
 	}
 
@@ -1706,7 +1720,7 @@ abstract class SettingRow {
 			Font font = host.font();
 			x += 5;
 			w -= 10;
-			VideoSurface.draw(g, x, y, w, GRAPH_H, 5, colors.raised, colors.divider);
+			VideoSurface.draw(g, x, y, w, GRAPH_H, VideoSurface.BOX, colors.field, colors.outline);
 
 			int labelW = font.width("120") + 6;
 			int gx = x + 6;
@@ -1730,7 +1744,7 @@ abstract class SettingRow {
 			if (cachedTitle.isEmpty()) {
 				cachedTitle = title().getString();
 			}
-			g.text(font, cachedTitle, x + 6, y + 3, colors.text, false);
+			g.text(font, cachedTitle, x + 6, y + 3, colors.text, true);
 			int nameEnd = x + 6 + font.width(cachedTitle) + 8;
 			String headerRight = inspectIdx >= 0 ? hoveredReadout(samples[inspectIdx]) : summary;
 			String stats = UiTheme.fit(font, headerRight, x + w - 6 - nameEnd);
@@ -1799,16 +1813,16 @@ abstract class SettingRow {
 					cachedCapLabel = Integer.toString(capFps);
 				}
 				int labelY = yTarget >= 0 ? yTarget - font.lineHeight / 2 : yMin;
-				g.text(font, cachedCapLabel, lx - font.width(cachedCapLabel), labelY, colors.muted, false);
+				g.text(font, cachedCapLabel, lx - font.width(cachedCapLabel), labelY, colors.muted, true);
 			} else {
-				g.text(font, "60", lx - font.width("60"), y60 - font.lineHeight / 2, colors.muted, false);
+				g.text(font, "60", lx - font.width("60"), y60 - font.lineHeight / 2, colors.muted, true);
 				if (y120 - y60 >= font.lineHeight) {
-					g.text(font, "120", lx - font.width("120"), y120 - font.lineHeight / 2, colors.muted, false);
+					g.text(font, "120", lx - font.width("120"), y120 - font.lineHeight / 2, colors.muted, true);
 				}
 			}
 			if (n == 0) {
 				String waiting = "...";
-				g.text(font, waiting, plotLeft + (innerW - font.width(waiting)) / 2, UiTheme.centerY(font, plotTop, innerH), colors.muted, false);
+				g.text(font, waiting, plotLeft + (innerW - font.width(waiting)) / 2, UiTheme.centerY(font, plotTop, innerH), colors.muted, true);
 			}
 		}
 	}

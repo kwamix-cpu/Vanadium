@@ -8,13 +8,13 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class VideoPaletteTest {
 	@Test
-	void standaloneUsesPaleControlsAndDarkTextOnTheAction() {
+	void standaloneLooksLikeVantage() {
 		VideoPalette palette = VideoPalette.DEFAULT;
-		assertEquals(0xff202733, palette.panel);
-		assertEquals(0xffffe9a6, palette.marker);
+		assertEquals(0xff151e2a, palette.panel);
+		assertEquals(0xff22c3e6, palette.marker);
 		assertEquals(palette.marker, palette.action);
-		assertEquals(palette.marker, palette.ink);
-		assertEquals(0xff20232b, palette.onAction);
+		assertEquals(0xff8b5cf6, palette.marker2);
+		assertEquals(0xffffffff, palette.onAction);
 		assertEquals(palette.onAction, palette.thumb);
 	}
 

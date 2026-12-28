@@ -133,14 +133,23 @@ class VideoLayoutTest {
 	}
 
 	@Test
-	void desktopPanelUsesOnlyTheRailAndOptionsColumn() {
-		for (int w : new int[]{640, 800, 854, 960, 1280, 1920}) {
-			var layout = VideoLayout.measure(w, 120);
-			assertEquals(12, layout.inset());
-			assertEquals(472, layout.panelWidth());
-			assertEquals(318, layout.listWidth());
+	void desktopWindowIsAsWideAsVantage() {
+		for (int w : new int[]{712, 800, 854, 960, 1280, 1920}) {
+			var layout = VideoLayout.measure(w, 116);
+			assertEquals(700, layout.panelWidth());
+			assertEquals(550, layout.listWidth());
 			assertEquals(layout.width(), layout.listWidth() + layout.railWidth() + VideoLayout.GAP);
 		}
+	}
+
+	@Test
+	void menuKeepsItsOwnScaleUntilTheWindowIsTooSmall() {
+		assertEquals(2, VideoLayout.menuScale(1920, 1080));
+		assertEquals(2, VideoLayout.menuScale(2560, 1440));
+		assertEquals(4, VideoLayout.menuScale(3840, 2160));
+		assertEquals(2, VideoLayout.menuScale(1280, 720));
+		assertEquals(1, VideoLayout.menuScale(854, 480));
+		assertEquals(1, VideoLayout.menuScale(320, 240));
 	}
 
 	@Test

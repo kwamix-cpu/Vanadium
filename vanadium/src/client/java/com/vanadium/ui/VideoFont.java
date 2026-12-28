@@ -30,13 +30,8 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.function.IntFunction;
 
-/** Rasterize each glyph at its final framebuffer size. All three faces share one screen-local atlas. */
+/** The game's own font for text, plus the icon face, rasterized at its final framebuffer size. */
 final class VideoFont implements Font.Provider, UnbakedGlyph.Stitcher {
-	private static final FontDescription HEADING = new FontDescription.Resource(Identifier.fromNamespaceAndPath("vanadium", "settings_heading"));
-	// Aurora can substitute its default face before Font.Provider is called. It is the
-	// same 9-unit Fira Sans Medium we ship. Leave other families, weights and sizes alone.
-	private static final FontDescription AURORA_BODY = new FontDescription.Resource(Identifier.fromNamespaceAndPath("aurora", "fira_sans_medium"));
-	private static final FontDescription AURORA_SDF = new FontDescription.Resource(Identifier.fromNamespaceAndPath("aurora", "fira_sans_medium_sdf"));
 	private static Font.Provider sharedDelegate;
 	private static VideoFont sharedVideo;
 	private static Font sharedFont;
@@ -44,7 +39,7 @@ final class VideoFont implements Font.Provider, UnbakedGlyph.Stitcher {
 	private final Font.Provider delegate;
 	private final GlyphStitcher atlas;
 	private final Map<Object, Ink> measurements = new HashMap<>();
-	private Face body, heading, icons;
+	private Face icons;
 	private int scale;
 	private Language language;
 	private ResourceManager resources;
@@ -70,15 +65,10 @@ final class VideoFont implements Font.Provider, UnbakedGlyph.Stitcher {
 		return sharedFont;
 	}
 
-	static Component heading(Font font, Component text) {
-		return font instanceof FontProviderAccessor accessor && accessor.vanadium$provider() instanceof VideoFont video && video.heading != null
-			? text.copy().withStyle(style -> style.withFont(HEADING)) : text;
-	}
-
 	static void refresh(Font font) {
 		if (font instanceof FontProviderAccessor accessor && accessor.vanadium$provider() instanceof VideoFont video) {
 			Minecraft mc = Minecraft.getInstance();
-			int scale = mc.getWindow().getGuiScale();
+			int scale = VideoSurface.unit();
 			Language lang = Language.getInstance();
 			ResourceManager rm = mc.getResourceManager();
 			if (scale == video.scale && video.language == lang && video.resources == rm) return;
@@ -86,14 +76,12 @@ final class VideoFont implements Font.Provider, UnbakedGlyph.Stitcher {
 			video.scale = scale;
 			video.language = lang;
 			video.resources = rm;
-			video.body = video.load("fira-sans-medium.ttf", 9, 0);
-			video.heading = video.load("fira-sans-medium.ttf", 11, 2);
-			video.icons = video.load("settings-icons.ttf", 13, 3);
+			video.icons = video.load("settings-icons.ttf", 12, 3);
 		}
 	}
 
 	static void release(Font font) {
-		// Retain the shared settings font atlas across opens so reopening never re-parses 3 TTF files
+		// Retain the shared settings font atlas across opens so reopening never re-parses the icon file
 		// or invalidates world text caches. Scale, language, or resource-pack changes rebuild in refresh().
 		if (font instanceof FontProviderAccessor accessor && accessor.vanadium$provider() instanceof VideoFont video && video != sharedVideo) {
 			video.close();
@@ -106,10 +94,8 @@ final class VideoFont implements Font.Provider, UnbakedGlyph.Stitcher {
 		GuiRetainedFrameInvalidator.bump();
 		measurements.clear();
 		atlas.reset();
-		if (body != null) body.provider.close();
-		if (heading != null) heading.provider.close();
 		if (icons != null) icons.provider.close();
-		body = heading = icons = null;
+		icons = null;
 		scale = 0;
 	}
 
@@ -148,9 +134,27 @@ final class VideoFont implements Font.Provider, UnbakedGlyph.Stitcher {
 		}
 		g.pose().pushMatrix();
 		g.pose().translate(offsetX, offsetY);
-		if (component == null) g.text(font, text, x, ty, color, false);
-		else g.text(font, component, x, ty, color, false);
+		if (component == null) g.text(font, text, x, ty, color, true);
+		else g.text(font, component, x, ty, color, !RailIcons.FACE.equals(component.getStyle().getFont()));
 		g.pose().popMatrix();
+	}
+
+	/** Three quarters is only readable from two screen pixels per unit up. */
+	static float smallScale() {
+		return VideoSurface.unit() < 2 ? 1 : .75f;
+	}
+
+	/** Section names and small print: the same letters at three quarters size, without a shadow. */
+	static void small(GuiGraphicsExtractor g, Font font, String text, int x, int y, int color) {
+		g.pose().pushMatrix();
+		g.pose().translate(x, y);
+		g.pose().scale(smallScale(), smallScale());
+		g.text(font, text, 0, 0, color, false);
+		g.pose().popMatrix();
+	}
+
+	static int smallWidth(Font font, String text) {
+		return Math.round(font.width(text) * smallScale());
 	}
 
 	private float snap(float units) {
@@ -183,8 +187,6 @@ final class VideoFont implements Font.Provider, UnbakedGlyph.Stitcher {
 
 	@Override
 	public GlyphSource glyphs(FontDescription font) {
-		if (body != null && (FontDescription.DEFAULT.equals(font) || AURORA_BODY.equals(font) || AURORA_SDF.equals(font))) return body;
-		if (HEADING.equals(font)) return heading != null ? heading : delegate.glyphs(FontDescription.DEFAULT);
 		if (RailIcons.FACE.equals(font) && icons != null) return icons;
 		return delegate.glyphs(font);
 	}

@@ -24,6 +24,7 @@ Vanadium starts from Ephemera, which already does most of the above. These parts
 - **Faster mob turning.** Minecraft wraps every head and body angle with a slow remainder. Vanadium gives the same result, bit for bit, without it.
 - **Sets your other FPS mods up.** Auto Setup finds settings of BadOptimizations, ImmediatelyFast, Gnetum, Particle Core and Ixeris that cost frames, shows them, and changes them only when you apply. One button puts them back.
 - **Terrain has no settings.** One wrong press there could cost frames or break the picture, so the Terrain page is gone and those options always start at their safe values.
+- **Looks like Vantage.** The settings are now a centered dark glass window with a cyan accent, Minecraft's font, switches in front of their names and cyan to violet sliders, at the same size as Vantage's menu whatever GUI scale you use.
 - **Ephemera 1.14.0 underneath.** Everything Ephemera changed for Minecraft 26.2 since 1.13.3 is merged in, next to Vanadium's own parts. Where both kept name tags ready, Vanadium's version stays, because it also keeps the placed letters.
 - **Small engine speed-ups.** Mobs looking for a target compare distance before the costly line-of-sight test. Particles and client effects use a faster random generator, while the server and world generation keep vanilla's sequence. Composters reuse their slot lists, item data uses lighter maps, and equal names in identifiers share memory.
 - **Smooth-lighting strength works with Fabric API.** Fabric's renderer used to skip that setting for blocks.

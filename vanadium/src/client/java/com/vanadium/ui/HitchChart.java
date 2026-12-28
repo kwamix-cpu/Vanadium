@@ -46,9 +46,9 @@ final class HitchChart {
 		}
 		g.fill(x, y, x + width, y + HEIGHT, colors.raised);
 		int legend = left + w - font.width(gcLabel);
-		g.text(font, UiTheme.fit(font, label, legend - left - 12), left, y + 7, colors.text, false);
+		g.text(font, UiTheme.fit(font, label, legend - left - 12), left, y + 7, colors.text, true);
 		g.fill(legend - 8, y + 9, legend - 4, y + 13, UiTheme.WARN);
-		g.text(font, gcLabel, legend, y + 7, UiTheme.WARN, false);
+		g.text(font, gcLabel, legend, y + 7, UiTheme.WARN, true);
 		for (int i = 0; i <= 10; i++) {
 			int px = left + i * (w - 1) / 10;
 			g.fill(px, top, px + 1, bottom, colors.border);
@@ -71,9 +71,9 @@ final class HitchChart {
 			}
 		}
 		g.fill(left, bottom, left + w, bottom + 1, colors.muted);
-		g.text(font, "-10 s", left, bottom + 4, colors.secondary, false);
-		g.text(font, "-5 s", left + (w - font.width("-5 s")) / 2, bottom + 4, colors.secondary, false);
-		g.text(font, "0 s", left + w - font.width("0 s"), bottom + 4, colors.secondary, false);
+		g.text(font, "-10 s", left, bottom + 4, colors.secondary, true);
+		g.text(font, "-5 s", left + (w - font.width("-5 s")) / 2, bottom + 4, colors.secondary, true);
+		g.text(font, "0 s", left + w - font.width("0 s"), bottom + 4, colors.secondary, true);
 	}
 
 	private static String ms(float value) {

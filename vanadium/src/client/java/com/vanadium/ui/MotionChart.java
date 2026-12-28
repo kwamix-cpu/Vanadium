@@ -56,7 +56,7 @@ final class MotionChart {
 	private static void label(GuiGraphicsExtractor g, Font font, int x, int y, int width,
 			Component label, String time, int color) {
 		int available = width - font.width(time);
-		g.text(font, UiTheme.fit(font, label.getString(), available - 4), x, y, color, false);
-		g.text(font, time, x + available, y, color, false);
+		g.text(font, UiTheme.fit(font, label.getString(), available - 4), x, y, color, true);
+		g.text(font, time, x + available, y, color, true);
 	}
 }

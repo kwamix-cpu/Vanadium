@@ -44,9 +44,9 @@ final class FrameIntervalPreview {
 	private static void drawBar(GuiGraphicsExtractor g, Font font, int x, int y, int w,
 			String label, String value, int length, int color) {
 		int valueWidth = font.width(value);
-		g.text(font, UiTheme.fit(font, label, w - valueWidth - 4), x, y, color, false);
+		g.text(font, UiTheme.fit(font, label, w - valueWidth - 4), x, y, color, true);
 		if (length > 0) {
-			g.text(font, value, x + w - valueWidth, y, colors.text, false);
+			g.text(font, value, x + w - valueWidth, y, colors.text, true);
 			UiTheme.box(g, x, y + 12, w, 3, colors.track);
 			UiTheme.box(g, x, y + 12, length, 3, color);
 		}

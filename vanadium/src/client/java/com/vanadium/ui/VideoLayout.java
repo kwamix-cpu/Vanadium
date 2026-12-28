@@ -1,9 +1,11 @@
 package com.vanadium.ui;
 
-/** Content bounds inside the full-height, left-aligned settings panel, in GUI units. */
+/** Content bounds inside the centered settings window, in the menu's own units. */
 record VideoLayout(int inset, int width, int railWidth) {
-	static final int MAX_WIDTH = 448;
-	static final int GAP = 10;
+	static final int MAX_WIDTH = 700;
+	static final int MAX_HEIGHT = 390;
+	/** From the sidebar to the options; the line between them is in its middle. */
+	static final int GAP = 18;
 	static final int LABEL_X = 11;
 	static final int PAD = 8;
 	static final int VALUE_WIDTH = 58;
@@ -48,11 +50,20 @@ record VideoLayout(int inset, int width, int railWidth) {
 	}
 
 	static VideoLayout measure(int screenWidth, int preferredRail) {
-		int inset = screenWidth >= 500 ? 12 : 8;
-		// Leave some scenery visible until the list needs the space for stacked controls.
-		int available = Math.min(screenWidth - 2 * inset, Math.max(380, screenWidth * 4 / 5));
-		int width = Math.min(MAX_WIDTH, available);
+		boolean narrow = screenWidth < 500;
+		int inset = narrow ? 5 : 8;
+		int width = Math.min(MAX_WIDTH, screenWidth - (narrow ? 8 : 12)) - 2 * inset;
 		int rail = Math.min(width * 2 / 5, Math.clamp(preferredRail, 116, 136));
 		return new VideoLayout(inset, width, rail);
+	}
+
+	/**
+	 * Framebuffer pixels per menu unit: 2, and more on screens above 1080p. It does not follow the
+	 * game's GUI scale. A window too small for the menu at that size lowers it.
+	 */
+	static int menuScale(int pixelWidth, int pixelHeight) {
+		int scale = Math.max(2, pixelHeight / 540);
+		while (scale > 1 && (pixelWidth / scale < 480 || pixelHeight / scale < 270)) scale--;
+		return scale;
 	}
 }

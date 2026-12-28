@@ -67,8 +67,8 @@ final class CameraRecoveryPreview {
 		UiTheme.box(g, player + 3, eye - 1, 2, 2, colors.sunken);
 
 		int tw = font.width(elapsed);
-		g.text(font, UiTheme.fit(font, title, track - tw - 5), x + 10, floor + 8, colors.secondary, false);
-		g.text(font, elapsed, x + w - 10 - tw, floor + 8, colors.ink, false);
+		g.text(font, UiTheme.fit(font, title, track - tw - 5), x + 10, floor + 8, colors.secondary, true);
+		g.text(font, elapsed, x + w - 10 - tw, floor + 8, colors.ink, true);
 		int pos = Math.round(track * (float) ms / END_MS);
 		UiTheme.box(g, x + 10, floor + 24, track, 3, colors.track);
 		if (pos > 0) UiTheme.box(g, x + 10, floor + 24, pos, 3, colors.marker);
