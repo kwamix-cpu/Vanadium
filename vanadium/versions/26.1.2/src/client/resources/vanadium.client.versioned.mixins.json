@@ -7,6 +7,7 @@
   "client": [
     "backend.GlCommandEncoderDxgiMixin",
     "backend.GlDeviceDxgiSwapMixin",
+    "backend.MinecraftVulkanMixin",
     "engine.CameraFluidFastMixin",
     "engine.FeatureRenderDispatcherModelsMixin",
     "engine.LightmapMixin",

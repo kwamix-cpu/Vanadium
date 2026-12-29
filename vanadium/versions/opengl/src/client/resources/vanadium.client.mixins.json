@@ -15,6 +15,7 @@
     "backend.FrameGraphPassPoolMixin",
     "backend.FrameGraphResourcesMixin",
     "backend.FrameGraphVirtualResourceMixin",
+    "backend.ImmediateUploadMixin",
     "backend.WindowDxgiLifecycleMixin",
     "culling.AvatarFlightDataMixin",
     "culling.BlockEntityDrawDistanceMixin",

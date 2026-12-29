@@ -1,6 +1,8 @@
 package com.vanadium.visuals;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.vanadium.render.pacing.VanadiumPacerRuntime;
+import com.vanadium.render.vulkan.Vulkan;
 import java.nio.file.Path;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.toasts.ToastManager;
@@ -38,6 +40,7 @@ final class RecorderGame {
 	}
 
 	static String graphics() {
+		if (Vulkan.active()) return RenderSystem.getDevice().getImplementationInformation();
 		var caps = GL.getCapabilities();
 		return GL11C.glGetString(GL11C.GL_RENDERER) + " | " + GL11C.glGetString(GL11C.GL_VERSION) + " | buffer storage "
 			+ caps.GL_ARB_buffer_storage + ", direct access " + caps.GL_ARB_direct_state_access;

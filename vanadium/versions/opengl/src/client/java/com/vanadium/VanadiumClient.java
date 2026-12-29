@@ -10,6 +10,7 @@ import com.vanadium.render.culling.VanadiumVisibilityService;
 import com.vanadium.render.gui.GuiFeatures;
 import com.vanadium.render.pacing.CaptureOptimizationService;
 import com.vanadium.render.pacing.VanadiumPacerRuntime;
+import com.vanadium.render.vulkan.Vulkan;
 import com.vanadium.visuals.IrisCompatService;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
@@ -17,7 +18,7 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.loader.api.FabricLoader;
 import org.slf4j.Logger;
 
-/** The OpenGL client keeps vanilla world rendering and shader ownership. */
+/** For the versions without a Vulkan renderer of their own. This client keeps vanilla world rendering and shader ownership. */
 public final class VanadiumClient implements ClientModInitializer, VanadiumApi.Service, VanadiumShaderHooks {
 	public static final Logger LOGGER = VanadiumCommon.LOGGER;
 	static final String SHARE_FRAME_PACER = "vanadium:frame_pacer";
@@ -44,7 +45,7 @@ public final class VanadiumClient implements ClientModInitializer, VanadiumApi.S
 		Win32DisplayRuntime.init();
 		CaptureOptimizationService.init();
 		FabricLoader.getInstance().getObjectShare().put(SHARE_FRAME_PACER, buildInputSamplingBridge());
-		LOGGER.info("Vanadium {} initialized on OpenGL ({})", version, MixinHealth.summary());
+		LOGGER.info("Vanadium {} initialized ({})", version, MixinHealth.summary());
 	}
 
 	/** Publishes input-sampling ownership and consumption handshake only, leaving legacy pacing ownership unchanged. */
@@ -68,7 +69,7 @@ public final class VanadiumClient implements ClientModInitializer, VanadiumApi.S
 			false,
 			cfg.particleCulling && MixinHealth.isApplied("QuadParticleCullingMixin"),
 			false, MixinHealth.isApplied("LightWorkMixin"),
-			false, false, false, "OPENGL");
+			false, false, false, Vulkan.active() ? "VULKAN" : "OPENGL");
 	}
 
 	@Override public VanadiumVisibilityProvider visibility() { return visibility; }

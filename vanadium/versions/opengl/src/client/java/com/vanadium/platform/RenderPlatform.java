@@ -4,6 +4,7 @@ import com.vanadium.core.config.VanadiumConfig;
 import com.vanadium.mixin.client.culling.EntityRendererAccessor;
 import com.vanadium.render.backend.GlDxgiAsyncPresenter;
 import com.vanadium.render.culling.FastShadowCache;
+import com.vanadium.render.vulkan.Vulkan;
 import com.mojang.blaze3d.platform.Monitor;
 import com.mojang.blaze3d.platform.Window;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -23,7 +24,7 @@ public final class RenderPlatform {
 	static boolean dxgiOwnsPoll() { return false; }
 	private RenderPlatform() {}
 
-	// These two versions have no Vulkan.
+	// Vanadium's own Vulkan renderer for these two versions needs none of these.
 	public static boolean awaitVulkanAcquireReady() { return false; }
 	/** Pre-input wait is a no-op on OpenGL (blits after render, so CPU rendering overlaps DXGI). */
 	public static long awaitDxgiSlotBeforeInput(boolean uncappedGameplay) {
@@ -70,7 +71,7 @@ public final class RenderPlatform {
 	}
 
 	public static String deviceBackendName() {
-		return RenderSystem.tryGetDevice() != null ? "OpenGL" : null;
+		return RenderSystem.tryGetDevice() == null ? null : Vulkan.active() ? "Vulkan" : "OpenGL";
 	}
 
 	public static String decorateBackendName(String backend) {

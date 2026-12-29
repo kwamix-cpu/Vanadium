@@ -7,5 +7,10 @@
   "vanadium.tooltip.terrainBitmaskMeshing": "Uses compact masks to track which sides of a chunk section are visible.",
   "vanadium.tooltip.framePacerLowLatency": "Waits before reading input when Vanadium controls the FPS limit.",
   "vanadium.tooltip.framePacerSubMsTimer": "Keeps movement even between game ticks by timing frames more precisely.",
-  "vanadium.stat.mouseAge.hint": "Time since Vanadium received the latest mouse movement. Enable the Diagnostics HUD Overlay or Keep last 30 seconds and move the mouse. Late reads picked up new motion on %s of %s movement frames. Excludes device and display delay."
+  "vanadium.stat.mouseAge.hint": "Time since Vanadium received the latest mouse movement. Enable the Diagnostics HUD Overlay or Keep last 30 seconds and move the mouse. Late reads picked up new motion on %s of %s movement frames. Excludes device and display delay.",
+  "options.restartRequired": "Restart required",
+  "options.graphicsApi": "Graphics API",
+  "vanadium.option.vulkanRenderer": "Vulkan Renderer",
+  "vanadium.tooltip.vulkanRenderer": "Draws the game with Vanadium's own Vulkan renderer instead of OpenGL. If your graphics card can't run it, the game starts on OpenGL. Restart required.",
+  "vanadium.status.vulkanBlocked": "%s needs OpenGL"
 }

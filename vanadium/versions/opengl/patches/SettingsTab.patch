@@ -42,7 +42,7 @@
 -			case LIGHT -> light(r, c);
  			case HUD -> gui(r, c, vanilla);
  			case DISPLAY -> display(r, c, vanilla);
-@@ -163,15 +153,11 @@
+@@ -163,19 +153,21 @@
  	private static void world(List<SettingRow> r, VanadiumConfig c, VanillaVideoOptions vanilla) {
  		vanilla.world(r);
 -		toggles(r, c, "visualCrispMipmaps");
@@ -65,7 +65,17 @@
 +		}
  	}
  
-@@ -188,35 +174,4 @@
+ 	private static void display(List<SettingRow> r, VanadiumConfig c, VanillaVideoOptions vanilla) {
+ 		vanilla.display(r);
++		r.add(SettingRow.Header.group("options.graphicsApi"));
++		SettingRow.Toggle vulkan = toggle(c, "vulkanRenderer");
++		String openGlMod = com.vanadium.render.vulkan.Vulkan.blocker();
++		// The switch can still go off, as the other mod may be gone at the next start.
++		if (openGlMod != null) vulkan.allowSwitchOff(Component.translatable("vanadium.status.vulkanBlocked", openGlMod));
++		r.add(vulkan);
+ 		r.add(new SettingRow.Header("vanadium.section.camera"));
+ 		vanilla.camera(r);
+@@ -188,35 +180,4 @@
  	}
  
 -	private static String terrainFilter(VanillaVideoOptions vanilla) {
@@ -101,7 +111,7 @@
 -
  	/** Everything that decides when a frame reaches the screen: pacer, Vulkan latency, window path, capture. */
  	private static void frames(List<SettingRow> r, VanadiumConfig c, VanillaVideoOptions vanilla) {
-@@ -243,18 +198,4 @@
+@@ -243,18 +204,4 @@
  		r.add(slider(c, "framePacerSpinTailMicros", 100, 3000, 50, v -> text("vanadium.unit.microseconds", v.intValue()))
  			.dependsOn("framePacerEnabled", () -> c.framePacerEnabled));
 -		r.add(new SettingRow.Header("vanadium.section.vulkanPresent"));
@@ -120,7 +130,7 @@
 -		}
  		r.add(new SettingRow.Header("vanadium.section.background"));
  		vanilla.add(r, vanilla.options.inactivityFpsLimit());
-@@ -274,12 +215,4 @@
+@@ -274,12 +221,4 @@
  	}
  
 -	static SettingRow tearFreeFallback(VanadiumConfig config) {
@@ -133,7 +143,7 @@
 -
  	private static void mouse(List<SettingRow> r, VanadiumConfig c) {
  		r.add(new SettingRow.Header("vanadium.section.mouse"));
-@@ -318,17 +251,9 @@
+@@ -318,17 +257,9 @@
  		vanilla.add(r, vanilla.options.showAutosaveIndicator());
  		r.add(new SettingRow.Action("jumpHud", h -> h.jump(STATS, "vanadium.section.overlay")));
 -		toggles(r, c, "guiHudRefreshPacing", "guiHudLayerReplay");
@@ -153,14 +163,14 @@
 -		toggles(r, c, "guiHudFrameCache");
  	}
  
-@@ -383,5 +308,5 @@
+@@ -383,5 +314,5 @@
  		toggles(r, c, "signTextBackfaceCulling", "itemFrameCulling", "paintingBackfaceCulling", "weatherCulling", "cloudFaceCulling");
  		r.add(new SettingRow.Header("vanadium.section.particles"));
 -		toggles(r, c, "particleCulling", "particleOcclusionCulling", "particleLightmapCache", "particleGpuInstancing");
 +		toggles(r, c, "particleCulling", "particleOcclusionCulling", "particleLightmapCache");
  		r.add(choice(c, "maxParticlesPerSheet", PARTICLE_CAPS, v -> String.format(Locale.ROOT, "%,d", v)));
  	}
-@@ -431,64 +356,4 @@
+@@ -431,64 +362,4 @@
  	}
  
 -	private static void light(List<SettingRow> r, VanadiumConfig c) {
@@ -225,14 +235,14 @@
 -
  	private static void diagnostics(List<SettingRow> r, VanadiumConfig c, VanillaVideoOptions vanilla) {
  		r.add(new SettingRow.Header("vanadium.section.live"));
-@@ -597,6 +462,4 @@
+@@ -597,6 +468,4 @@
  		r.add(new SettingRow.Stat("vanadium.stat.backend", VisualsDiagnostics::backendName, () -> colors.text));
  		r.add(new SettingRow.Stat("vanadium.stat.pacer", VanadiumPacerRuntime::statusLine, () -> colors.text));
 -		r.add(new SettingRow.Stat("vanadium.stat.lowLatency", () -> RenderPlatform.vulkanLowLatencyLabel(c.backendVulkanLowLatency),
 -			() -> colors.text));
  		r.add(new SettingRow.Stat("vanadium.stat.capture", CaptureOptimizationService::statusLabel,
  			() -> CaptureOptimizationService.isCaptureActive() ? UiTheme.GOOD : colors.secondary));
-@@ -631,10 +494,4 @@
+@@ -631,10 +500,4 @@
  			() -> text(VisualsRuntime.externalShadersActive() ? "vanadium.status.shaderPackActive" : "vanadium.status.none"),
  			() -> VisualsRuntime.externalShadersActive() ? UiTheme.WARN : colors.secondary));
 -		r.add(new SettingRow.Stat("vanadium.stat.dynamicLights", SettingsTab::dynamicLightsStatus,
@@ -243,7 +253,7 @@
 -				: (VisualsRuntime.heldWorldLight() ? UiTheme.GOOD : colors.secondary)));
  		r.add(new SettingRow.Action("healthDetails", h -> {
  			List<SettingRow> report = new ArrayList<>();
-@@ -837,8 +694,8 @@
+@@ -837,8 +700,8 @@
  			ft.fps(), ft.median(), ft.onePercentLow(), ft.pointOnePercentLow(), ft.p99(),
  			VanadiumPacerRuntime.statusLine(),
 -			RenderPlatform.vulkanLowLatencyLabel(c.backendVulkanLowLatency),
@@ -254,7 +264,7 @@
 +			text("vanadium.ui.off"), text("vanadium.ui.off")
  		) + String.format(Locale.ROOT, "\nGameplay window %.1f s (%d frames)",
  			snapshot.samples() * snapshot.meanMs() / 1000, snapshot.samples())
-@@ -939,33 +796,4 @@
+@@ -939,33 +802,4 @@
  	}
  
 -	private static Component standDownComponent(StandDownPolicy.Reason reason) {

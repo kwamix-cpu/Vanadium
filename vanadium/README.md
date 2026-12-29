@@ -16,10 +16,12 @@ Each Minecraft version has its own jar. Take the one that names your version.
 |---|---|---|---|
 | `mc26.3` | 26.3 | 25 | Vulkan and OpenGL |
 | `mc26.2` | 26.2 | 25 | Vulkan and OpenGL |
-| `mc26.1-26.1.2` | 26.1, 26.1.1 and 26.1.2 | 25 | OpenGL |
-| `mc1.21.11` | 1.21.11 | 21 | OpenGL |
+| `mc26.1-26.1.2` | 26.1, 26.1.1 and 26.1.2 | 25 | Vanadium's own Vulkan, and OpenGL |
+| `mc1.21.11` | 1.21.11 | 21 | Vanadium's own Vulkan, and OpenGL |
 
-Minecraft itself has no Vulkan before 26.2. The two OpenGL jars have the same menu, Auto Setup, Hold my FPS, culling, mob and particle drawing, frame pacing and engine parts, and their own terrain drawing. They leave out what is built on the newer renderer: the direct chunk builder, kept name tags and world text, the late sky, the vignette skip and everything Vulkan. Minecraft 26.3 already draws its sky sparingly by itself, so that part is left out there too.
+Minecraft itself has no Vulkan before 26.2, so the two older jars bring a Vulkan renderer that Vanadium wrote for them. The whole game draws through it, with Vanadium's terrain and mob drawing on top. It needs Vulkan 1.2 with dynamic rendering and push descriptors, on Windows or Linux (x64). The game starts on OpenGL instead when the graphics card can't run it, when a mod that draws with OpenGL itself is installed (Sodium, Iris, Distant Horizons and others), when **Vulkan Renderer** is off under Screen, or when the last start on Vulkan did not get as far as drawing.
+
+The older jars have the same menu, Auto Setup, Hold my FPS, culling, mob and particle drawing, frame pacing and engine parts, and their own terrain drawing. They leave out what is built on the newer renderer: the direct chunk builder, kept name tags and world text, the late sky, the vignette skip and Reflex. Minecraft 26.3 already draws its sky sparingly by itself, so that part is left out there too.
 
 ## What is new here
 

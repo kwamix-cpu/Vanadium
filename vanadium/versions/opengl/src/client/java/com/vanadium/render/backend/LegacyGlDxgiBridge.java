@@ -1,5 +1,6 @@
 package com.vanadium.render.backend;
 
+import com.vanadium.render.vulkan.Vulkan;
 import com.vanadium.platform.BorderlessFlipWindow;
 import com.vanadium.platform.Win32DisplayRuntime;
 import com.vanadium.render.pacing.VanadiumPacerRuntime;
@@ -34,6 +35,7 @@ public final class LegacyGlDxgiBridge {
 	private LegacyGlDxgiBridge() {}
 
 	public static void onVsyncChanged(boolean vsync) {
+		if (Vulkan.active()) return;
 		vsyncKnown = true;
 		vsyncEnabled = vsync;
 		if (vsync) {
@@ -132,6 +134,7 @@ public final class LegacyGlDxgiBridge {
 
 	/** Runs immediately after a native {@code glfwSwapBuffers} so the child HWND hides with zero flash. */
 	public static void afterNativeSwap() {
+		if (Vulkan.active()) return;
 		deleteThrottleFences();
 		if (GlDxgiAsyncPresenter.needsDrainForNative()) {
 			GlDxgiAsyncPresenter.hideAndDrain();
@@ -142,6 +145,7 @@ public final class LegacyGlDxgiBridge {
 
 	/** Releases all GL throttle fences and DXGI resources before GLFW destroys the window and GL context. */
 	public static void onWindowClose() {
+		if (Vulkan.active()) return;
 		dxgiPresentedThisFrame = false;
 		deleteThrottleFences();
 		GlDxgiAsyncPresenter.destroy();
