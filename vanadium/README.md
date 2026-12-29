@@ -2,7 +2,7 @@
 
 One Fabric performance mod for Minecraft 1.21.11 to 26.3, in place of several. It covers chunk building, terrain drawing, mobs, particles, the HUD, memory, loading, world generation, networking and frame pacing.
 
-Beta. Needs Fabric Loader 0.20 or newer. Fabric API is optional. Use it instead of Ephemera and Sodium: it refuses to start next to Ephemera, and switches its own terrain engine off next to Sodium.
+Needs Fabric Loader 0.20 or newer. Fabric API is optional. Use it instead of Ephemera and Sodium: it refuses to start next to Ephemera, and switches its own terrain engine off next to Sodium.
 
 It runs next to Polydium, ImmediatelyFast, Lithium, C2ME, BadOptimizations, Particle Core and similar mods. Where one of them changes the same code, Vanadium's version switches itself off and theirs is used.
 

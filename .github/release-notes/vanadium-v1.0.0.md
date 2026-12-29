@@ -18,10 +18,10 @@ Take the one file for your Minecraft version:
 
 | Minecraft | File | Java |
 |---|---|---|
-| 26.3 | `vanadium-1.0.0-beta.16-mc26.3.jar` | 25 |
-| 26.2 | `vanadium-1.0.0-beta.16-mc26.2.jar` | 25 |
-| 26.1, 26.1.1, 26.1.2 | `vanadium-1.0.0-beta.16-mc26.1-26.1.2.jar` | 25 |
-| 1.21.11 | `vanadium-1.0.0-beta.16-mc1.21.11.jar` | 21 |
+| 26.3 | `vanadium-1.0.0-mc26.3.jar` | 25 |
+| 26.2 | `vanadium-1.0.0-mc26.2.jar` | 25 |
+| 26.1, 26.1.1, 26.1.2 | `vanadium-1.0.0-mc26.1-26.1.2.jar` | 25 |
+| 1.21.11 | `vanadium-1.0.0-mc1.21.11.jar` | 21 |
 
 1. Install Fabric Loader 0.20.0 or newer. Fabric API is optional.
 2. Put the file in your `mods` folder.
@@ -29,7 +29,7 @@ Take the one file for your Minecraft version:
 
 ## Good to know
 
-- This is a beta. How much FPS you gain depends on your PC and your other mods.
+- How much FPS you gain depends on your PC and your other mods.
 - The Vulkan renderer for 1.21.11 and 26.1.x is brand new and hasn't been tested on a real graphics card yet. You can turn it off with **Vulkan Renderer** on the Screen page. It needs 64-bit Windows or Linux, and the game uses OpenGL where it can't run.
 - Use Vanadium instead of Sodium. Next to Sodium, its own terrain drawing turns off, and 1.21.11 and 26.1.x use OpenGL.
 - It doesn't start together with Ephemera.
