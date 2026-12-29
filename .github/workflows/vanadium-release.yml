@@ -1,0 +1,65 @@
+# Publishes Vanadium's jars as a GitHub release, the same way Vantage does it. Runs only when started
+# by hand (Actions > vanadium release > Run workflow); merging never releases.
+# - A new mod_version in vanadium/gradle.properties makes a new release, tagged v<version>. Its notes come
+#   from .github/release-notes/vanadium-v<version>.md, or are a list of the merged changes without that file.
+# - A version with a "-" in it, like 1.0.0-beta.16, is marked as a pre-release.
+# - If the release already exists, its jars are added or replaced and its text stays as it is.
+name: vanadium release
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: vanadium-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    # Only the main branch releases
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: gradle/actions/wrapper-validation@v4
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '25'
+          distribution: 'temurin'
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build and test one jar for each Minecraft version
+        id: v
+        working-directory: vanadium
+        run: |
+          version=$(grep '^mod_version=' gradle.properties | cut -d= -f2 | tr -d '[:space:]')
+          mkdir -p "$RUNNER_TEMP/dist"
+          chmod +x ./gradlew
+          # The 26.1.2 jar also runs on 26.1 and 26.1.1
+          for mc in 26.3 26.2 26.1.2 1.21.11; do
+            ./gradlew build -Pvanadium.minecraft="$mc" --no-daemon --stacktrace
+            libs="build/minecraft-$mc/libs"
+            [ "$mc" = 26.2 ] && libs=build/libs
+            cp "$libs/vanadium-$version-mc"*"$mc.jar" "$RUNNER_TEMP/dist/"
+          done
+          ls -l "$RUNNER_TEMP/dist"
+          test "$(ls "$RUNNER_TEMP/dist" | wc -l)" = 4
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Create or update the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ steps.v.outputs.version }}
+          VERSION: ${{ steps.v.outputs.version }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$RUNNER_TEMP"/dist/*.jar --clobber
+            echo "Updated the jars on $TAG"
+          else
+            notes=".github/release-notes/vanadium-$TAG.md"
+            if [ -f "$notes" ]; then text=(--notes-file "$notes"); else text=(--generate-notes); fi
+            case "$VERSION" in *-*) text+=(--prerelease);; esac
+            gh release create "$TAG" "$RUNNER_TEMP"/dist/*.jar --target "$GITHUB_SHA" --title "Vanadium $VERSION" "${text[@]}"
+            echo "Released $TAG"
+          fi
