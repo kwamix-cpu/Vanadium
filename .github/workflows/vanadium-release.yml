@@ -2,7 +2,7 @@
 # by hand (Actions > vanadium release > Run workflow); merging never releases.
 # - A new mod_version in vanadium/gradle.properties makes a new release, tagged v<version>. Its notes come
 #   from .github/release-notes/vanadium-v<version>.md, or are a list of the merged changes without that file.
-# - A version with a "-" in it, like 1.0.0-beta.16, is marked as a pre-release.
+# - A version with a "-" in it, like 1.1.0-beta.1, is marked as a pre-release.
 # - If the release already exists, its jars are added or replaced and its text stays as it is.
 name: vanadium release
 on:
