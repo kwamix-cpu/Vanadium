@@ -1,6 +1,7 @@
 package com.vanadium.visuals;
 
 import com.vanadium.core.diagnostics.FrameRecorder;
+import com.vanadium.render.vulkan.Vulkan;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.lwjgl.opengl.GL;
@@ -28,7 +29,7 @@ final class GpuClock {
 	private final FrameRecorder.GpuSample[] samples = new FrameRecorder.GpuSample[SLOTS];
 	private final Map<String, long[]> times = new LinkedHashMap<>();
 	private final FrameRecorder recorder;
-	private final boolean works = GL.getCapabilities().OpenGL33 || GL.getCapabilities().GL_ARB_timer_query;
+	private final boolean works = !Vulkan.active() && (GL.getCapabilities().OpenGL33 || GL.getCapabilities().GL_ARB_timer_query);
 	private int frame, next, oldest, sampled;
 	private boolean open;
 	/** The card's clock minus Java's. */

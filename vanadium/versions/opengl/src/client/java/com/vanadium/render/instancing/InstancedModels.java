@@ -4,6 +4,7 @@ import com.vanadium.VanadiumCommon;
 import com.vanadium.core.render.InstanceRecordLayout;
 import com.vanadium.mixin.ClientMixinIntrospection;
 import com.vanadium.render.terrain.VisibleSpriteTracker;
+import com.vanadium.render.vulkan.Vulkan;
 import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.pipeline.BlendFunction;
@@ -376,10 +377,11 @@ public final class InstancedModels {
 		return null;
 	}
 
-	/** Every OpenGL 3.3 device allows 1024, and nearly all allow 4096. */
+	/** Every card allows 1024, and nearly all allow 4096. */
 	private static int blockTexels() {
 		if (blockTexels == 0) {
-			blockTexels = Math.clamp(GL11.glGetInteger(GL31.GL_MAX_UNIFORM_BLOCK_SIZE) / TEXEL, 1024, 4096);
+			int bytes = Vulkan.active() ? Vulkan.maxUniformBlock() : GL11.glGetInteger(GL31.GL_MAX_UNIFORM_BLOCK_SIZE);
+			blockTexels = Math.clamp(bytes / TEXEL, 1024, 4096);
 		}
 		return blockTexels;
 	}

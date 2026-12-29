@@ -7,6 +7,9 @@
   "client": [
     "backend.GlCommandEncoderDxgiMixin",
     "backend.RenderSystemDxgiSwapMixin",
+    "backend.RenderSystemVulkanMixin",
+    "backend.VertexFormatAlignMixin",
+    "backend.WindowVulkanMixin",
     "engine.FeatureRenderDispatcherModelsMixin",
     "engine.RecorderSwapMixin",
     "fastwrite.ItemQuadMixin",

@@ -34,6 +34,8 @@ public final class VanadiumConfig {
 	// --- Backend Dispatch Optimization (OpenGL + Native Vulkan) ---
 	public boolean backendGlDispatchCache = true;
 	public boolean backendGlNoErrorContext = true;
+	/** Vanadium's own Vulkan renderer, for the versions where Minecraft only has OpenGL. */
+	public boolean vulkanRenderer = true;
 	public boolean backendVulkanDispatchCache = true;
 	public boolean backendVulkanBufferViewCache = true;
 	public boolean backendVulkanModernGpu = true;

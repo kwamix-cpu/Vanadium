@@ -8,6 +8,11 @@ public final class DrawList {
 	/** Set while a render pass draws an ordinary call that {@link #replace} turns into this list. */
 	private static DrawList pending;
 
+	/** Draws all of a list with what is bound now. */
+	public interface Many {
+		void drawMany(long counts, long bases, int size);
+	}
+
 	private long counts, offsets, bases;
 	private int capacity;
 	int size;
@@ -52,6 +57,15 @@ public final class DrawList {
 		if (list == null) return false;
 		pending = null;
 		GL32C.nglMultiDrawElementsBaseVertex(mode, list.counts, indexType, list.offsets, list.size, list.bases);
+		return true;
+	}
+
+	/** The same for a renderer that is not OpenGL. */
+	public static boolean replace(Many target) {
+		DrawList list = pending;
+		if (list == null) return false;
+		pending = null;
+		target.drawMany(list.counts, list.bases, list.size);
 		return true;
 	}
 }

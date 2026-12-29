@@ -154,7 +154,7 @@
 -			"terrainEngineEnabled", "terrainVulkanMeshShaders", "terrainAsyncGraphUpdates",
 -			"backendGlDispatchCache", "backendGlNoErrorContext", "backendVulkanDispatchCache",
 -			"backendVulkanBufferViewCache", "backendVulkanModernGpu", "guiHudFrameCache",
-+			"terrainEngineEnabled", "terrainFastFrustumAndGrid", "terrainFastTranslucentSort", "terrainPrefixSumBiomeBlend",
++			"vulkanRenderer", "terrainEngineEnabled", "terrainFastFrustumAndGrid", "terrainFastTranslucentSort", "terrainPrefixSumBiomeBlend",
 +			"terrainBitmaskMeshing", "engineFastEntityLookup", "loadingSkipTitleFade", "loadingSkipLevelLoadDelay",
  			"memoryCompactBlockStates", "memoryFreeSpriteMipmaps", "memoryDeduplicateShapes",
  			"memoryDeduplicateModels", "memoryTrimNativeBuffers", "loadingNonBlockingReload",

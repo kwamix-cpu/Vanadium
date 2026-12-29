@@ -178,6 +178,22 @@ dependencies {
 	implementation project(':api')
 	implementation project(':core')
 
+	if (openGlOnly) {
+		// This Minecraft has no Vulkan of its own, so the jar brings what Vanadium's renderer needs.
+		// The core has to be the one the game ships, so nothing here may pull in another.
+		def lwjgl = selectedVersion.lwjgl
+		["lwjgl-vulkan:${lwjgl}", "lwjgl-vma:${lwjgl}", "lwjgl-shaderc:${lwjgl}"].each { module ->
+			clientImplementation("org.lwjgl:${module}") { transitive = false }
+			include("org.lwjgl:${module}") { transitive = false }
+		}
+		['lwjgl-vma', 'lwjgl-shaderc'].each { module ->
+			['natives-windows', 'natives-linux'].each { natives ->
+				include("org.lwjgl:${module}:${lwjgl}:${natives}") { transitive = false }
+				clientRuntimeOnly("org.lwjgl:${module}:${lwjgl}:${natives}") { transitive = false }
+			}
+		}
+	}
+
 	testImplementation sourceSets.client.output
 	testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
