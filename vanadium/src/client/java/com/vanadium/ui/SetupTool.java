@@ -209,8 +209,10 @@ final class SetupTool {
 			text.append(Component.translatable(goal != Goal.REPAIR && SetupRules.tooSlow(fps, wantedFps) ? "vanadium.setup.lightest" : "vanadium.setup.fits"));
 		} else {
 			long restart = changes.keySet().stream().filter(VanadiumSettingsScreen.RestartGate::requiresRestart).count();
-			text.append(Component.translatable("vanadium.setup.summary", changes.size(), restart));
-			for (String key : List.of("extendedFpsLimit", "options.renderDistance", "options.simulationDistance")) {
+			long minecraft = changes.keySet().stream().filter(key -> bindings.get(key).isVanilla()).count();
+			text.append(Component.translatable("vanadium.setup.summary", minecraft, changes.size() - minecraft, restart));
+			for (String key : List.of("extendedFpsLimit", "options.renderDistance", "options.simulationDistance",
+					"options.renderClouds", "options.particles")) {
 				if (highlights && changes.containsKey(key)) text.append("\n").append(line(bindings.get(key), changes.get(key)));
 			}
 		}

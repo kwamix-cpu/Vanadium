@@ -43,15 +43,9 @@ final class VanillaVideoOptions {
 
 	// --- pages ---
 
-	// Reese's renders Sodium's unnamed groups in registration order. Keep the names for search.
-	void general(List<SettingRow> r) {
-		r.add(SettingRow.Header.group("vanadium.section.distances"));
-		add(r, options.renderDistance());
-		add(r, options.simulationDistance());
-		add(r, options.gamma());
-
+	/** The window, brightness and graphics API. */
+	void display(List<SettingRow> r) {
 		r.add(SettingRow.Header.group("vanadium.section.window"));
-		add(r, options.guiScale());
 		r.add(new SettingRow.Choice<>(new FullscreenModeBinding(minecraft), FullscreenModeBinding.MODES));
 		SettingRow resolution = row(fullscreenResolution);
 		if (resolution != null) {
@@ -64,19 +58,16 @@ final class VanillaVideoOptions {
 		if (macMenuVisibility != null) {
 			add(r, macMenuVisibility);
 		}
-		add(r, options.enableVsync());
-		r.add(FrameRateLimitBinding.row(options));
-
-		r.add(SettingRow.Header.group("vanadium.section.interface"));
-		add(r, options.attackIndicator());
-		add(r, options.showAutosaveIndicator());
+		add(r, options.gamma());
 
 		r.add(SettingRow.Header.group("options.graphicsApi"));
 		add(r, options.preferredGraphicsBackend());
 	}
 
-	void quality(List<SettingRow> r) {
+	/** Everything that decides how the world is drawn. */
+	void world(List<SettingRow> r) {
 		r.add(SettingRow.Header.group("vanadium.section.preset"));
+		add(r, options.graphicsPreset());
 		add(r, options.improvedTransparency());
 
 		r.add(SettingRow.Header.group("vanadium.section.effects"));
@@ -87,10 +78,8 @@ final class VanillaVideoOptions {
 		add(r, options.particles());
 		add(r, options.ambientOcclusion());
 		add(r, options.biomeBlendRadius());
-		add(r, options.entityDistanceScaling());
 		add(r, options.entityShadows());
 		add(r, options.vignette());
-		add(r, options.chunkSectionFadeInTime());
 
 		r.add(SettingRow.Header.group("vanadium.section.textures"));
 		add(r, options.mipmapLevels());

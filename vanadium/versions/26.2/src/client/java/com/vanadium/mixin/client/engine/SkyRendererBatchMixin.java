@@ -1,5 +1,11 @@
 package com.vanadium.mixin.client.engine;
 
+import com.mojang.blaze3d.ProjectionType;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.vanadium.render.engine.LateSky;
+import com.vanadium.render.terrain.vulkan.ProjectionCapture;
+import org.joml.Matrix4fc;
+import org.jspecify.annotations.Nullable;
 import com.vanadium.VanadiumCommon;
 import com.vanadium.mixin.ClientMixinIntrospection;
 import com.vanadium.visuals.VisualsRuntime;
@@ -32,7 +38,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Merges the Overworld sky draws (top disc, sunrise/sunset fan, sun, moon, stars, and dark disc)
+ * Draws the Overworld sky after the solid world, see {@link LateSky}, and leaves out a sun or moon that
+ * is off screen. Merges the draws (top disc, sunrise/sunset fan, sun, moon, stars, and dark disc)
  * into a single {@link RenderPass} with pre-uploaded dynamic transforms and zero per-frame matrix
  * or {@code PoseStack} allocations.
  *
@@ -92,18 +99,45 @@ abstract class SkyRendererBatchMixin {
 		if (state.skybox == DimensionType.Skybox.END
 			|| this.skyRenderer == null
 			|| !(this.skyRenderer instanceof SkyRendererAccessor sky)
+			|| sky.vanadium$renderTarget().getColorTextureView() == null
 			|| !vanadium$canBatchSky()) {
 			return;
 		}
-
+		ci.cancel();
+		Matrix4fc projection = ProjectionCapture.lookup(RenderSystem.getProjectionMatrixBuffer());
+		if (LateSky.enabled && projection != null) {
+			LateSky.hold(state, projection);
+			return;
+		}
 		RenderSystem.setShaderFog(fog);
+		vanadium$drawSky(sky, state, projection, false);
+	}
+
+	@Inject(method = "lambda$addMainPass$0", at = @At(value = "INVOKE", shift = At.Shift.AFTER,
+		target = "Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher$PreparedFrame;executeSolid()V"))
+	private void vanadium$lateSky(CallbackInfo ci) {
+		SkyRenderState state = LateSky.take();
+		if (state == null || !(this.skyRenderer instanceof SkyRendererAccessor sky)) {
+			return;
+		}
+		GpuBufferSlice before = RenderSystem.getProjectionMatrixBuffer();
+		ProjectionType type = RenderSystem.getProjectionType();
+		LateSky.useFarProjection();
+		vanadium$drawSky(sky, state, ProjectionCapture.lookup(before), true);
+		RenderSystem.setProjectionMatrix(before, type);
+	}
+
+	@Unique
+	private static RenderPipeline vanadium$sky(RenderPipeline pipeline, boolean late) {
+		return late ? LateSky.behind(pipeline) : pipeline;
+	}
+
+	@Unique
+	private void vanadium$drawSky(SkyRendererAccessor sky, SkyRenderState state, @Nullable Matrix4fc projection, boolean late) {
 
 		RenderTarget rt = sky.vanadium$renderTarget();
 		GpuTextureView colorView = rt.getColorTextureView();
 		GpuTextureView depthView = rt.getDepthTextureView();
-		if (colorView == null) {
-			return;
-		}
 
 		DynamicUniforms dyn = RenderSystem.getDynamicUniforms();
 		Matrix4fStack mv = RenderSystem.getModelViewStack();
@@ -125,11 +159,14 @@ abstract class SkyRendererBatchMixin {
 		float rain = state.rainBrightness;
 		this.vanadium$celestialColor.set(1.0f, 1.0f, 1.0f, rain);
 		this.vanadium$sunMat.set(mv).rotateY(VANADIUM$NEG_HALF_PI).rotateX(state.sunAngle).translate(0.0f, 100.0f, 0.0f).scale(30.0f, 1.0f, 30.0f);
-		GpuBufferSlice sunUbo = dyn.writeTransform(this.vanadium$sunMat, this.vanadium$celestialColor);
+		// One of the two is nearly always behind the horizon or the player.
+		GpuBufferSlice sunUbo = projection != null && LateSky.offScreen(projection, this.vanadium$sunMat) ? null
+			: dyn.writeTransform(this.vanadium$sunMat, this.vanadium$celestialColor);
 
 		// 4. Moon transform
 		this.vanadium$moonMat.set(mv).rotateY(VANADIUM$NEG_HALF_PI).rotateX(state.moonAngle).translate(0.0f, 100.0f, 0.0f).scale(20.0f, 1.0f, 20.0f);
-		GpuBufferSlice moonUbo = dyn.writeTransform(this.vanadium$moonMat, this.vanadium$celestialColor);
+		GpuBufferSlice moonUbo = projection != null && LateSky.offScreen(projection, this.vanadium$moonMat) ? null
+			: dyn.writeTransform(this.vanadium$moonMat, this.vanadium$celestialColor);
 
 		// 5. Stars transform (only when visible)
 		boolean drawStars = state.starBrightness > 0.0f;
@@ -160,7 +197,7 @@ abstract class SkyRendererBatchMixin {
 			VANADIUM$SKY_LABEL, colorView, Optional.empty(), depthView, OptionalDouble.empty()
 		)) {
 			// Top sky disc
-			pass.setPipeline(RenderPipelines.SKY);
+			pass.setPipeline(vanadium$sky(RenderPipelines.SKY, late));
 			RenderSystem.bindDefaultUniforms(pass);
 			pass.setUniform("DynamicTransforms", topDiscUbo);
 			pass.setVertexBuffer(0, sky.vanadium$topSkyBuffer().slice());
@@ -168,28 +205,33 @@ abstract class SkyRendererBatchMixin {
 
 			// Sunrise / sunset fan
 			if (sunriseUbo != null) {
-				pass.setPipeline(RenderPipelines.SUNRISE_SUNSET);
+				pass.setPipeline(vanadium$sky(RenderPipelines.SUNRISE_SUNSET, late));
 				pass.setUniform("DynamicTransforms", sunriseUbo);
 				pass.setVertexBuffer(0, sky.vanadium$sunriseBuffer().slice());
 				pass.draw(18, 1, 0, 0);
 			}
 
 			// Sun + Moon share CELESTIAL pipeline, Sampler0 (celestialsAtlas), and index buffer!
-			pass.setPipeline(RenderPipelines.CELESTIAL);
-			pass.bindTexture("Sampler0", celestials.getTextureView(), celestials.getSampler());
-			pass.setIndexBuffer(indexBuf, indexType);
-
-			pass.setUniform("DynamicTransforms", sunUbo);
-			pass.setVertexBuffer(0, sky.vanadium$sunBuffer().slice());
-			pass.drawIndexed(6, 1, 0, 0, 0);
-
-			pass.setUniform("DynamicTransforms", moonUbo);
-			pass.setVertexBuffer(0, sky.vanadium$moonBuffer().slice());
-			pass.drawIndexed(6, 1, 0, state.moonPhase.index() * 4, 0);
+			if (sunUbo != null || moonUbo != null) {
+				pass.setPipeline(vanadium$sky(RenderPipelines.CELESTIAL, late));
+				pass.bindTexture("Sampler0", celestials.getTextureView(), celestials.getSampler());
+				pass.setIndexBuffer(indexBuf, indexType);
+			}
+			if (sunUbo != null) {
+				pass.setUniform("DynamicTransforms", sunUbo);
+				pass.setVertexBuffer(0, sky.vanadium$sunBuffer().slice());
+				pass.drawIndexed(6, 1, 0, 0, 0);
+			}
+			if (moonUbo != null) {
+				pass.setUniform("DynamicTransforms", moonUbo);
+				pass.setVertexBuffer(0, sky.vanadium$moonBuffer().slice());
+				pass.drawIndexed(6, 1, 0, state.moonPhase.index() * 4, 0);
+			}
 
 			// Stars
 			if (drawStars) {
-				pass.setPipeline(RenderPipelines.STARS);
+				pass.setPipeline(vanadium$sky(RenderPipelines.STARS, late));
+				pass.setIndexBuffer(indexBuf, indexType);
 				pass.setUniform("DynamicTransforms", starsUbo);
 				pass.setVertexBuffer(0, sky.vanadium$starBuffer().slice());
 				pass.drawIndexed(starIndexCount, 1, 0, 0, 0);
@@ -197,13 +239,11 @@ abstract class SkyRendererBatchMixin {
 
 			// Bottom dark disc
 			if (darkDiscUbo != null) {
-				pass.setPipeline(RenderPipelines.SKY);
+				pass.setPipeline(vanadium$sky(RenderPipelines.SKY, late));
 				pass.setUniform("DynamicTransforms", darkDiscUbo);
 				pass.setVertexBuffer(0, sky.vanadium$bottomSkyBuffer().slice());
 				pass.draw(10, 1, 0, 0);
 			}
 		}
-
-		ci.cancel();
 	}
 }

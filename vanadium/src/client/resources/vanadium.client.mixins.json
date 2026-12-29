@@ -226,7 +226,6 @@
     "terrain.TerrainSectionUberBuffersAccessor",
     "terrain.TerrainSpriteContentsMixin",
     "terrain.VertexSortingFastMixin",
-    "ui.FontProviderAccessor",
     "ui.VideoSettingsBlurMixin",
     "ui.GuiFrameMetricsMixin",
     "ui.GuiVideoSettingsMixin",

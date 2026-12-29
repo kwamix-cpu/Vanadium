@@ -70,7 +70,7 @@ class SetupRulesTest {
 	}
 
 	@Test
-	void lowEndOnlyLowersRenderingCostsEvenOnAManyCorePc() {
+	void lowEndSetsEverythingUpForSpeedEvenOnAManyCorePc() {
 		var values = settings();
 		values.putAll(Map.of("drawDistanceLimits", false, "drawDistancePlayers", 100,
 			"drawDistanceDetails", 24, "drawDistanceBlockEntities", 32, "drawDistanceSignText", 8,
@@ -101,10 +101,37 @@ class SetupRulesTest {
 			assertEquals(512, v.get("maxParticlesPerSheet"));
 			assertEquals(12, v.get("drawDistanceParticles"));
 			assertTrue(SetupRules.plan(Goal.LOW_END, pc, v, 1, true).changes().isEmpty());
-			for (String key : new String[] {"drawDistanceSignText", "drawDistancePlayers", "options.entityDistanceScaling",
-					"options.vsync", "options.framerateLimit", "extendedFpsLimit", "backendVulkanMailboxUncapped",
-					"terrainMultiDraw", "engineParallelChunkLoading", "chunkBuilderThreads"}) {
+			assertEquals(false, v.get("options.vsync"));
+			assertEquals(60, v.get("options.framerateLimit"), "as many as the screen shows");
+			assertEquals(60, v.get("extendedFpsLimit"));
+			assertEquals(0.5, v.get("options.entityDistanceScaling"));
+			assertEquals(64, v.get("drawDistancePlayers"));
+			assertEquals(true, v.get("terrainMultiDraw"));
+			assertEquals(false, v.get("engineParallelChunkLoading"));
+			for (String key : new String[] {"drawDistanceSignText", "backendVulkanMailboxUncapped", "options.fov"}) {
 				assertEquals(values.get(key), v.get(key), key);
+			}
+		}
+	}
+
+	/** Every Minecraft option that costs frames, so none is forgotten when a goal changes. */
+	@Test
+	void everyGoalDecidesOnMinecraftsOwnSettings() {
+		String[] video = {"options.renderDistance", "options.simulationDistance", "options.entityDistanceScaling",
+			"options.biomeBlendRadius", "options.weatherRadius", "options.renderClouds", "options.renderCloudsDistance",
+			"options.particles", "options.entityShadows", "options.cutoutLeaves", "options.improvedTransparency",
+			"options.textureFiltering", "options.maxAnisotropy", "options.mipmapLevels", "options.chunkFade"};
+		for (Goal goal : Goal.values()) {
+			if (goal == Goal.REPAIR) continue;
+			for (Tier tier : Tier.values()) {
+				var rules = SetupRules.rules(goal, tier, DESKTOP);
+				for (String option : video) {
+					if (option.equals("options.improvedTransparency") && goal == Goal.QUALITY && tier == Tier.STRONG) continue;
+					assertTrue(rules.containsKey(option), goal + " " + tier + " " + option);
+				}
+				if (goal == Goal.QUALITY) continue;
+				assertTrue(rules.containsKey("options.vsync") && rules.containsKey("extendedFpsLimit"), goal.name());
+				assertEquals(60, rules.get("conductorTargetFps").fix(120), "holds what the screen shows");
 			}
 		}
 	}
