@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.vanadium.platform.WorldTextRenderable;
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.resources.Identifier;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.font.TextRenderable;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
@@ -62,6 +63,7 @@ class KeptTextTest {
 		@Override public VertexConsumer setColor(int color) { return add(" #" + Integer.toHexString(color)); }
 		@Override public VertexConsumer setUv(float u, float v) { return add(" uv " + u + " " + v); }
 		@Override public VertexConsumer setUv1(int u, int v) { return this; }
+		public VertexConsumer setUv3(float u, float v) { return this; }
 		@Override public VertexConsumer setUv2(int u, int v) { return add(" light " + u + " " + v); }
 		@Override public VertexConsumer setNormal(float x, float y, float z) { return this; }
 		@Override public VertexConsumer setLineWidth(float width) { return this; }
@@ -81,7 +83,7 @@ class KeptTextTest {
 			this.bar = bar;
 		}
 
-		@Override public RenderType renderType(Font.DisplayMode mode) { return RenderTypes.textBackground(); }
+		@Override public RenderType renderType(Font.DisplayMode mode) { return RenderTypes.text(Identifier.withDefaultNamespace("test")); }
 
 		@Override
 		public void render(Matrix4fc pose, VertexConsumer to, int light, boolean flat) {

@@ -1,0 +1,40 @@
+--- VanillaVideoOptions.java
++++ VanillaVideoOptions.java
+@@ -60,7 +60,4 @@
+ 		}
+ 		add(r, options.gamma());
+-
+-		r.add(SettingRow.Header.group("options.graphicsApi"));
+-		add(r, options.preferredGraphicsBackend());
+ 	}
+ 
+@@ -106,5 +103,5 @@
+ 		List<OptionInstance<?>> all = new ArrayList<>(List.of(
+ 			options.graphicsPreset(),
+-			options.fullscreen(), options.exclusiveFullscreen(), fullscreenResolution, options.preferredGraphicsBackend(),
++			options.fullscreen(), options.exclusiveFullscreen(), fullscreenResolution,
+ 			options.framerateLimit(), options.enableVsync(), options.inactivityFpsLimit(),
+ 			options.guiScale(), options.gamma(), options.menuBackgroundBlurriness(), options.attackIndicator(),
+@@ -240,6 +237,6 @@
+ 	private static OptionInstance<Integer> createFullscreenResolution(Window window) {
+ 		Monitor monitor = window.findBestMonitor();
+-		int modes = monitor == null ? 0 : monitor.modeCount();
+-		int current = monitor == null ? -1 : window.getPreferredFullscreenVideoMode().map(monitor::indexOfMode).orElse(-1);
++		int modes = monitor == null ? 0 : monitor.getModeCount();
++		int current = monitor == null ? -1 : window.getPreferredFullscreenVideoMode().map(monitor::getVideoModeIndex).orElse(-1);
+ 		boolean[] live = {false};
+ 		OptionInstance<Integer> option = new OptionInstance<>(
+@@ -253,5 +250,5 @@
+ 					return Options.genericValueLabel(caption, Component.translatable("options.fullscreen.current"));
+ 				}
+-				VideoMode mode = monitor.mode(index);
++				VideoMode mode = monitor.getMode(index);
+ 				return Options.genericValueLabel(caption, Component.translatable("options.fullscreen.entry",
+ 					mode.getWidth(), mode.getHeight(), refreshRate(mode.getRefreshRate()),
+@@ -262,5 +259,5 @@
+ 			index -> {
+ 				if (live[0] && monitor != null) {
+-					window.setPreferredFullscreenVideoMode(index == -1 ? Optional.empty() : Optional.of(monitor.mode(index)));
++					window.setPreferredFullscreenVideoMode(index == -1 ? Optional.empty() : Optional.of(monitor.getMode(index)));
+ 				}
+ 			});

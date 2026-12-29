@@ -2,7 +2,6 @@ package com.vanadium.render.gui;
 
 import com.vanadium.platform.WorldTextRenderable;
 import com.vanadium.render.fastwrite.VertexCopy;
-import com.mojang.blaze3d.PrimitiveTopology;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -145,7 +144,7 @@ public final class KeptText implements Font.PreparedText, PreparedTextCacheable 
 			if (next != type) {
 				endRun();
 				type = next;
-				odd |= next.primitiveTopology() != PrimitiveTopology.QUADS;
+				odd |= !"QUADS".equals(next.primitiveTopology().name());
 			}
 			glyph.render(STILL, this, 0, false);
 		}
@@ -250,6 +249,11 @@ public final class KeptText implements Font.PreparedText, PreparedTextCacheable 
 
 		@Override
 		public VertexConsumer setUv1(int u, int v) {
+			return this;
+		}
+
+		/** New in 26.3. */
+		public VertexConsumer setUv3(float u, float v) {
 			return this;
 		}
 

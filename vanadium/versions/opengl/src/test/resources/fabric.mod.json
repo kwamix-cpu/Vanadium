@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "vanadium_audit",
+  "version": "1.0.0",
+  "entrypoints": {
+    "preLaunch": ["com.vanadium.audit.ProductionMixinAudit"]
+  },
+  "depends": {"vanadium": "*"}
+}

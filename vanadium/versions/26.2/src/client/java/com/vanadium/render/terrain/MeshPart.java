@@ -76,7 +76,8 @@ public final class MeshPart {
 		final long[] uvs = new long[4];
 		final ChunkSectionLayer layer;
 		final int tintIndex;
-		final boolean shade;
+		/** Ordinal of the side whose brightness this quad takes. */
+		final int shade;
 		final int emission;
 		final int face;
 		final Direction direction;
@@ -102,7 +103,7 @@ public final class MeshPart {
 			BakedQuad.MaterialInfo material = quad.materialInfo();
 			this.layer = material.layer();
 			this.tintIndex = material.tintIndex();
-			this.shade = material.shade();
+			this.shade = BlockShade.side(quad).ordinal();
 			this.emission = material.lightEmission();
 			this.direction = quad.direction();
 			this.face = this.direction.ordinal();

@@ -4,9 +4,12 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -27,6 +30,13 @@ class ModPackCompatibilityTest {
 	}
 
 	/** A misspelled name would silently leave a clashing mixin on. */
+	private static void addNames(JsonObject config, Set<String> known) {
+		for (String side : new String[] {"mixins", "client", "server"}) {
+			if (!config.has(side)) continue;
+			config.getAsJsonArray(side).forEach(e -> known.add(e.getAsString().substring(e.getAsString().lastIndexOf('.') + 1)));
+		}
+	}
+
 	@Test
 	void polydiumRulesNameRealMixins() throws Exception {
 		Set<String> known = new HashSet<>();
@@ -34,10 +44,13 @@ class ModPackCompatibilityTest {
 			try (var in = new InputStreamReader(getClass().getResourceAsStream("/" + config), StandardCharsets.UTF_8)) {
 				var json = JsonParser.parseReader(in).getAsJsonObject();
 				assertTrue(json.getAsJsonObject("overwrites").get("conformVisibility").getAsBoolean(), config);
-				for (String side : new String[] {"mixins", "client", "server"}) {
-					if (!json.has(side)) continue;
-					json.getAsJsonArray(side).forEach(e -> known.add(e.getAsString().substring(e.getAsString().lastIndexOf('.') + 1)));
-				}
+				addNames(json, known);
+			}
+		}
+		// The rules are shared, but not every Minecraft version has every mixin.
+		try (var files = Files.walk(Path.of("versions"))) {
+			for (Path config : files.filter(f -> f.toString().endsWith(".mixins.json") && f.toString().contains("resources")).toList()) {
+				addNames(JsonParser.parseString(Files.readString(config)).getAsJsonObject(), known);
 			}
 		}
 		var client = plugin();

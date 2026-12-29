@@ -1,0 +1,160 @@
+--- VanadiumSettingsScreen.java
++++ VanadiumSettingsScreen.java
+@@ -8,8 +8,6 @@
+ import com.vanadium.core.config.VanadiumConfig;
+ import com.vanadium.core.diagnostics.MixinHealth;
+-import com.vanadium.mixin.client.ui.OptionsStartupAccessor;
+ import com.vanadium.platform.BorderlessFlipWindow;
+ import com.vanadium.platform.RenderPlatform;
+-import com.vanadium.render.backend.VulkanModernCapabilities;
+ import com.vanadium.render.pacing.VanadiumPacerRuntime;
+ import com.vanadium.platform.Win32BufferedRawMouse;
+@@ -74,6 +72,4 @@
+ 		"guiGlintRateLimit", "guiGlintFps", "guiSkipTextTranslucencySort",
+ 		"guiHudLayerReplay", "guiHudFrameCache", "unfocusedFpsLimitEnabled", "unfocusedFpsLimit");
+-	private static final String[] HUD_CACHE_CONFLICT_MODS = {
+-		"immediatelyfast", "modernui", "gnetum", "exordium", "vulkanmod"};
+ 	private static final String VERSION = modVersion(VanadiumCommon.MOD_ID);
+ 	private static final String VERSION_TAG = VERSION.isEmpty() ? "" : "v" + VERSION;
+@@ -109,5 +105,5 @@
+ 	static final String RESTART_QUERY = ":restart";
+ 	static final String SHADERS_QUERY = ":shaders";
+-	static final List<String> FILTER_TOKENS = List.of(MODIFIED_QUERY, RESTART_QUERY, SHADERS_QUERY);
++	static final List<String> FILTER_TOKENS = List.of(MODIFIED_QUERY, RESTART_QUERY);
+ 	private static final int MAX_UNDO_STEPS = 64;
+ 	private static final MutableComponent SEARCH_LABEL = Component.translatable("vanadium.ui.search");
+@@ -343,6 +339,4 @@
+ 	private int scrollGrab;
+ 	private boolean shadersDirty;
+-	private boolean lastAppliedTearFree = cfg.backendVulkanTearFreeUncapped;
+-	private boolean lastAppliedMailbox = cfg.backendVulkanMailboxUncapped;
+ 	private boolean dirty;
+ 	private boolean watching;
+@@ -748,11 +742,5 @@
+ 		RenderPlatform.refreshBlockAtlasAnisotropy();
+ 		vanilla.apply();
+-		boolean shouldReload = VisualsRuntime.needsShaderRestore() || shouldReloadOnClose(
+-			appliedShaders, ShaderSettings.from(cfg), meshShadersActive(),
+-			VisualsRuntime.externalShadersActive(), VisualsRuntime.heldWorldLightBlocker() != null);
+ 		minecraft.gui.setScreen(parent);
+-		if (shouldReload) {
+-			reloadShaders();
+-		}
+ 	}
+ 
+@@ -887,5 +875,4 @@
+ 		GuiFeatures.init();
+ 		VisualsRuntime.invalidate();
+-		shadersDirty = shaderReloadPending();
+ 		RenderPlatform.refreshBlockAtlasAnisotropy();
+ 		applyDisplayRuntime();
+@@ -965,32 +952,8 @@
+ 	}
+ 
+-	private boolean meshShadersActive() {
+-		try {
+-			return RenderPlatform.isVulkanMeshShaderActive();
+-		} catch (RuntimeException | LinkageError e) {
+-			return false;
+-		}
+-	}
+-
+ 	/** Recomputes restart-gate, shader-gate, and mesh-shader caches outside the per-frame render loop. */
+ 	private void refreshCachedGates() {
+-		String override = SettingsTab.terrainFilterOverride(vanilla);
+-		terrainFilterNotice = override != null && cfg.visualCrispMipmaps && cfg.visualAnisotropicLevel > 1
+-			? Component.translatable(override + ".notice").getString() : null;
+-		cachedMeshShadersActive = meshShadersActive();
+-		cachedCurrentShaders = ShaderSettings.from(cfg);
+-		shadersDirty = VisualsRuntime.needsShaderRestore() || ShaderSettings.needsReload(appliedShaders, cachedCurrentShaders, cachedMeshShadersActive);
+ 		pendingRestartFields.clear();
+-		boolean hudBlocked = isHudCacheBlockedByMod();
+-		String hudStandDown = MixinHealth.stoodDown().get("GuiRendererRetainedFrameMixin");
+-		for (String field : RestartGate.changedSinceStartup(cfg)) {
+-			if (!"guiHudFrameCache".equals(field) || !hudBlocked) {
+-				pendingRestartFields.add(field);
+-			}
+-		}
+-		if (cfg.guiHudFrameCache && "config".equals(hudStandDown) && !hudBlocked) {
+-			pendingRestartFields.add("guiHudFrameCache");
+-		}
+-		if (videoRestartRequired()) pendingRestartFields.add("options.graphicsApi");
++		pendingRestartFields.addAll(RestartGate.changedSinceStartup(cfg));
+ 		restartRequiredCached = !pendingRestartFields.isEmpty();
+ 	}
+@@ -1008,8 +971,4 @@
+ 	}
+ 
+-	private boolean shaderReloadPending() {
+-		return VisualsRuntime.needsShaderRestore() || ShaderSettings.needsReload(appliedShaders, ShaderSettings.from(cfg), meshShadersActive());
+-	}
+-
+ 	@Override
+ 	public void reloadShaders() {
+@@ -1068,13 +1027,4 @@
+ 			window.vanadium$reapplyBorderlessFlip();
+ 		}
+-		if (lastAppliedMailbox != cfg.backendVulkanMailboxUncapped || lastAppliedTearFree != cfg.backendVulkanTearFreeUncapped) {
+-			boolean rebuild = (lastAppliedMailbox != cfg.backendVulkanMailboxUncapped && VulkanModernCapabilities.canSwitchMailbox())
+-				|| (lastAppliedTearFree != cfg.backendVulkanTearFreeUncapped && VulkanModernCapabilities.canSwitchTearFree());
+-			lastAppliedTearFree = cfg.backendVulkanTearFreeUncapped;
+-			lastAppliedMailbox = cfg.backendVulkanMailboxUncapped;
+-			if (rebuild) {
+-				RenderPlatform.invalidateSurfaceConfiguration(minecraft);
+-			}
+-		}
+ 	}
+ 
+@@ -1247,6 +1197,5 @@
+ 		}
+ 		refreshCachedGates();
+-		if (DISPLAY_RUNTIME_FIELDS.contains(field) || field.equals("backendVulkanMailboxUncapped")
+-				|| field.equals("backendVulkanTearFreeUncapped")) {
++		if (DISPLAY_RUNTIME_FIELDS.contains(field)) {
+ 			applyDisplayRuntime();
+ 		}
+@@ -2349,34 +2298,4 @@
+ 	}
+ 
+-	/**
+-	 * Vanilla treats any exclusive-fullscreen change as restart-required, but Vanadium's window
+-	 * modes apply it live (FullscreenModeBinding plus the borderless flip window), so the pinned
+-	 * "Restart required" vanilla computes after cycling modes would only shadow the shader-reload
+-	 * warning. Only the graphics backend genuinely needs a restart; exclusive fullscreen counts
+-	 * again when the live window path is not in control of the frame.
+-	 */
+-	private boolean videoRestartRequired() {
+-		if (!vanilla.options.isRestartRequiredToApplyVideoSettings()) {
+-			return false;
+-		}
+-		if ((Object) minecraft.getWindow() instanceof BorderlessFlipWindow
+-			&& vanilla.options instanceof OptionsStartupAccessor startup) {
+-			// Vanadium's window modes apply exclusive fullscreen live, so on 26.2 (where vanilla's
+-			// restart check also covers the exclusive toggle) only a backend change truly needs a
+-			// restart. 26.3 dropped the exclusive term from vanilla's check entirely.
+-			return vanilla.options.preferredGraphicsBackend().get() != startup.vanadium$backendFromStartup();
+-		}
+-		return true;
+-	}
+-
+-	private static boolean isHudCacheBlockedByMod() {
+-		FabricLoader loader = FabricLoader.getInstance();
+-		for (String modId : HUD_CACHE_CONFLICT_MODS) {
+-			if (loader.isModLoaded(modId)) {
+-				return true;
+-			}
+-		}
+-		return false;
+-	}
+ 
+ 	/**
+@@ -2386,7 +2305,6 @@
+ 	public static final class RestartGate {
+ 		public static final Set<String> RESTART_REQUIRED_FIELDS = Set.of(
+-			"terrainEngineEnabled", "terrainVulkanMeshShaders", "terrainAsyncGraphUpdates",
+-			"backendGlDispatchCache", "backendGlNoErrorContext", "backendVulkanDispatchCache",
+-			"backendVulkanBufferViewCache", "backendVulkanModernGpu", "guiHudFrameCache",
++			"terrainEngineEnabled", "terrainFastFrustumAndGrid", "terrainFastTranslucentSort", "terrainPrefixSumBiomeBlend",
++			"terrainBitmaskMeshing", "engineFastEntityLookup", "loadingSkipTitleFade", "loadingSkipLevelLoadDelay",
+ 			"memoryCompactBlockStates", "memoryFreeSpriteMipmaps", "memoryDeduplicateShapes",
+ 			"memoryDeduplicateModels", "memoryTrimNativeBuffers", "loadingNonBlockingReload",

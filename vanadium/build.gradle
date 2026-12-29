@@ -1,12 +1,43 @@
-plugins {
-	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+buildscript {
+	repositories { mavenCentral() }
+	dependencies { classpath 'io.github.java-diff-utils:java-diff-utils:4.15' }
 }
 
-// src/ is shared. versions/<minecraft>/src holds the mixins and glue that depend on the exact game version.
-def versionOverlay = file("versions/${minecraft_version}/src")
-ext.javaRelease = 25
+plugins {
+	id 'net.fabricmc.fabric-loom' version "${loom_version}" apply false
+}
+
+// One jar per Minecraft version: -Pvanadium.minecraft=<ver> picks an entry from
+// gradle/minecraft-versions.json. src/ is shared; versions/<ver>/src/<set>/{java,resources}
+// overlays hold the version-specific copies of mixins/glue that diverge. The default version
+// (gradle.properties) keeps build/ so bench tooling and the release workflow are unchanged.
+def supportedVersions = new groovy.json.JsonSlurper().parse(file('gradle/minecraft-versions.json'))
+def defaultMinecraft = project.minecraft_version
+def selectedMinecraft = providers.gradleProperty('vanadium.minecraft').getOrElse(defaultMinecraft)
+def selectedVersion = supportedVersions[selectedMinecraft]
+if (selectedVersion == null) {
+	throw new GradleException("Unsupported Minecraft ${selectedMinecraft}; choose one of ${supportedVersions.keySet()}")
+}
+ext.minecraft_version = selectedMinecraft
+ext.fabric_api_version = selectedVersion.fabricApi
+ext.javaRelease = selectedVersion.java ?: 25
+def remapped = selectedVersion.remap == true
+def openGlOnly = selectedVersion.openGlOnly == true
+apply plugin: remapped ? 'net.fabricmc.fabric-loom-remap' : 'net.fabricmc.fabric-loom'
+if (remapped) {
+	subprojects {
+		layout.buildDirectory = file("build/minecraft-${selectedMinecraft}")
+	}
+}
 evaluationDependsOn(':api')
 evaluationDependsOn(':core')
+if (selectedMinecraft != defaultMinecraft) {
+	layout.buildDirectory = file("build/minecraft-${selectedMinecraft}")
+}
+// Releases that only fix bugs share the code of another one.
+def overlayVersion = selectedVersion.overlay ?: selectedMinecraft
+ext.overlayVersion = overlayVersion
+def versionOverlay = file("versions/${overlayVersion}/src")
 
 version = project.mod_version
 group = project.maven_group
@@ -30,11 +61,17 @@ loom {
 		set.java.srcDir(new File(versionOverlay, "${name}/java"))
 		set.resources.srcDir(new File(versionOverlay, "${name}/resources"))
 	}
+	// Per version: the widened targets differ (26.3 dropped SurfaceRules$SurfaceRule).
 	accessWidenerPath = new File(versionOverlay, 'main/resources/vanadium.accesswidener')
 	enableTransitiveAccessWideners = true
 
 	runConfigs.configureEach {
 		runDir project.findProperty('vanadium.runDir') ?: 'run'
+		if (openGlOnly) return
+		property 'fabric.skipDependencyCheck', 'true'
+		vmArg '-Dfabric.skipDependencyCheck=true'
+		property 'fabric.modVersion.minecraft', project.minecraft_version
+		vmArg "-Dfabric.modVersion.minecraft=${project.minecraft_version}"
 	}
 
 	mods {
@@ -45,10 +82,98 @@ loom {
 	}
 }
 
+// Fail the build when a shared source no longer matches a version's patch.
+ext.applyJavaPatches = { File destination, File patches ->
+	fileTree(patches).matching { include '**/*.patch' }.each { delta ->
+		def relative = patches.toPath().relativize(delta.toPath()).toString()
+		def source = new File(destination, relative.replaceFirst(/\.patch$/, '.java'))
+		def patch = com.github.difflib.UnifiedDiffUtils.parseUnifiedDiff(delta.readLines('UTF-8'))
+		def lines = patch.applyTo(source.readLines('UTF-8'))
+		source.setText(lines.join('\n') + '\n', 'UTF-8')
+	}
+}
+
+if (openGlOnly) {
+	apply from: 'versions/opengl/sources.gradle'
+}
+
+// A version may derive the version-specific sources it does not hand-write from another
+// version (versions/<ver>/derive.json). Classes are renamed per versions/<ver>/renames.txt
+// (both dotted and descriptor/slash forms), so code fixed once in the base version flows to the
+// derived one. Files in versions/<ver>/src take precedence; `exclude` lists base files
+// (relative to src/) that cannot be derived.
+def deriveConfigFile = file("versions/${overlayVersion}/derive.json")
+if (deriveConfigFile.isFile()) {
+	def deriveConfig = new groovy.json.JsonSlurper().parse(deriveConfigFile)
+	def baseSrc = file("versions/${deriveConfig.from}/src")
+	def renamesFile = file("versions/${overlayVersion}/renames.txt")
+	def renames = renamesFile.readLines().findAll { it.trim() && !it.startsWith('#') }.collect { line ->
+		def parts = line.trim().split(/\s+/)
+		def quote = { String s -> java.util.regex.Pattern.quote(s) }
+		[
+			java.util.regex.Pattern.compile('(?<![\\w$.])' + quote(parts[0]) + '(?![\\w$])'),
+			java.util.regex.Matcher.quoteReplacement(parts[1]),
+			// Slash form also matches inside descriptors, where the class follows an `L` and may be
+			// followed by `$Nested`.
+			java.util.regex.Pattern.compile('(?:(?<![\\w$/])|(?<=(?:^|[^\\w$/])L))' + quote(parts[0].replace('.', '/')) + '(?!\\w)'),
+			java.util.regex.Matcher.quoteReplacement(parts[1].replace('.', '/')),
+		]
+	}
+	def excluded = (deriveConfig.exclude ?: []) as Set
+	['main', 'client'].each { name ->
+		def overlayJavaDir = new File(versionOverlay, "${name}/java")
+		def deriveTask = tasks.register("derive${name.capitalize()}Sources", Sync) {
+			inputs.file(deriveConfigFile)
+			inputs.file(renamesFile)
+			// The rename filter is defined here, and Gradle does not track closure bodies.
+			inputs.file(buildFile)
+			// Track overlay file presence so adding/removing an override invalidates derived outputs.
+			inputs.property('overlayJavaFiles', providers.provider {
+				if (!overlayJavaDir.isDirectory()) {
+					return []
+				}
+				def found = []
+				overlayJavaDir.eachFileRecurse(groovy.io.FileType.FILES) { f ->
+					if (f.name.endsWith('.java')) {
+						found << overlayJavaDir.toPath().relativize(f.toPath()).toString().replace('\\', '/')
+					}
+				}
+				found.sort()
+			})
+			from(new File(baseSrc, "${name}/java")) {
+				include '**/*.java'
+				eachFile { details ->
+					def rel = "${name}/java/${details.relativePath.pathString}".toString()
+					if (excluded.contains(rel) || new File(versionOverlay, rel).exists()) {
+						details.exclude()
+					}
+				}
+				filter { String line ->
+					if (!line.contains('blaze3d') && !line.contains('levelgen')) {
+						return line
+					}
+					renames.each { r ->
+						line = r[0].matcher(line).replaceAll(r[1])
+						line = r[2].matcher(line).replaceAll(r[3])
+					}
+					return line
+				}
+			}
+			into(layout.buildDirectory.dir("derived/${name}/java"))
+		}
+		sourceSets.getByName(name).java.srcDir(deriveTask)
+	}
+}
+
 dependencies {
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
-	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
-	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+	if (remapped) {
+		mappings loom.officialMojangMappings()
+		modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	} else {
+		implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+		implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+	}
 
 	implementation project(':api')
 	implementation project(':core')
@@ -71,18 +196,30 @@ tasks.named('test') {
 }
 
 tasks.withType(ProcessResources).configureEach {
-	inputs.property 'version', project.version
-	inputs.property 'minecraft_version', project.minecraft_version
+	def version = project.version
+	def mcVersion = project.minecraft_version
+	def dependency = selectedVersion.accepts ?: (openGlOnly ? mcVersion : '~' + mcVersion)
+	def worldVisuals = selectedVersion.worldVisuals == true
+	inputs.property 'minecraft_dependency', dependency
+	inputs.property 'version', version
+	inputs.property 'minecraft_version', mcVersion
+	inputs.property 'java_release', javaRelease
+	inputs.property 'world_visual_ownership', worldVisuals
+	inputs.property 'gui_layering', !openGlOnly
 	duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+
 	filesMatching('fabric.mod.json') {
-		expand 'version': project.version, 'minecraft_version': project.minecraft_version
+		expand 'version': version, 'minecraft_version': mcVersion, 'minecraft_dependency': dependency,
+			'world_visual_ownership': worldVisuals, 'gui_layering': !openGlOnly, 'java_release': javaRelease,
+			'graphics_backends': (openGlOnly ? 'OpenGL' : 'native Vulkan and OpenGL')
 	}
 }
 
 tasks.withType(JavaCompile).configureEach {
 	it.options.release = javaRelease
 	it.options.encoding = 'UTF-8'
-	// Shipped classes keep file and line info for stack traces but drop local-variable tables.
+	// Shipped classes keep file/line info for stack traces but drop local-variable tables (~7% of
+	// class bytes); nothing reads its own locals at runtime.
 	if (!it.name.contains('Test')) {
 		it.options.debugOptions.debugLevel = 'source,lines'
 	}
@@ -98,9 +235,15 @@ tasks.withType(Jar).configureEach {
 }
 
 jar {
-	archiveClassifier = "mc${project.minecraft_version}"
+	if (!remapped) archiveClassifier = "mc${selectedVersion.label ?: project.minecraft_version}"
 	from(project(':api').sourceSets.main.output)
 	from(project(':core').sourceSets.main.output)
+}
+
+if (remapped) {
+	tasks.named('remapJar') {
+		archiveClassifier = "mc${selectedVersion.label ?: project.minecraft_version}"
+	}
 }
 
 // Every mixin class compiled for this version must be listed in exactly one mixin config

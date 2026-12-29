@@ -345,6 +345,11 @@ enum SettingsTab {
 		r.add(new SettingRow.Stat("vanadium.stat.conductor", () -> !c.conductorEnabled ? text("vanadium.ui.off")
 			: ConductorRuntime.stage() == 0 ? text("vanadium.conductor.full")
 			: text("vanadium.conductor.stage", ConductorRuntime.stage(), FrameConductor.LAST), () -> colors.ink));
+		drawDistances(r, c);
+		r.add(new SettingRow.Action("resetDistances", SettingRow.Host::resetDistances));
+	}
+
+	static void drawDistances(List<SettingRow> r, VanadiumConfig c) {
 		r.add(new SettingRow.Header("vanadium.section.drawDistances"));
 		r.add(new SettingRow.Note(Component.translatable("vanadium.note.distance")));
 		toggles(r, c, "drawDistanceLimits");
@@ -360,7 +365,6 @@ enum SettingsTab {
 			});
 			r.add(row);
 		}
-		r.add(new SettingRow.Action("resetDistances", SettingRow.Host::resetDistances));
 	}
 
 	private static void culling(List<SettingRow> r, VanadiumConfig c) {

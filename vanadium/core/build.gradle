@@ -20,6 +20,16 @@ tasks.withType(JavaCompile).configureEach {
 	}
 }
 
+// The 26.x indirect draw writer uses the final Foreign Memory API (Java 22+).
+// Keep exercising it in tests on the build JDK, without shipping it on Java 21.
+if (rootProject.javaRelease < 22) {
+	sourceSets.main.java.exclude '**/IndirectCommandList.java'
+	tasks.named('compileTestJava') {
+		source file('src/main/java/com/vanadium/core/terrain/IndirectCommandList.java')
+		options.release = 25
+	}
+}
+
 repositories {
 	mavenCentral()
 }

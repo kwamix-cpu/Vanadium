@@ -1,0 +1,39 @@
+accessWidener	v2	official
+accessible	class	net/minecraft/world/level/levelgen/SurfaceRules$SurfaceRule
+accessible	class	net/minecraft/world/level/levelgen/SurfaceRules$Context
+accessible	field	net/minecraft/world/level/levelgen/SurfaceRules$Context	blockX	I
+accessible	field	net/minecraft/world/level/levelgen/SurfaceRules$Context	blockY	I
+accessible	field	net/minecraft/world/level/levelgen/SurfaceRules$Context	blockZ	I
+accessible	class	net/minecraft/world/level/levelgen/SurfaceRules$LazyCondition
+extendable	class	net/minecraft/world/level/levelgen/SurfaceRules$LazyCondition
+accessible	class	net/minecraft/world/level/levelgen/SurfaceRules$LazyYCondition
+extendable	class	net/minecraft/world/level/levelgen/SurfaceRules$LazyYCondition
+accessible	field	net/minecraft/world/level/levelgen/OreVeinifier$VeinType	ore	Lnet/minecraft/world/level/block/state/BlockState;
+accessible	field	net/minecraft/world/level/levelgen/OreVeinifier$VeinType	rawOreBlock	Lnet/minecraft/world/level/block/state/BlockState;
+accessible	field	net/minecraft/world/level/levelgen/OreVeinifier$VeinType	filler	Lnet/minecraft/world/level/block/state/BlockState;
+accessible	field	net/minecraft/world/level/levelgen/OreVeinifier$VeinType	minY	I
+accessible	field	net/minecraft/world/level/levelgen/OreVeinifier$VeinType	maxY	I
+accessible	class	net/minecraft/world/level/chunk/PalettedContainer$Data
+accessible	class	net/minecraft/client/renderer/chunk/SectionCopy
+accessible	class	net/minecraft/client/OptionInstance$SliderableValueSet
+accessible	class	net/minecraft/client/OptionInstance$CycleableValueSet
+accessible	class	net/minecraft/client/OptionInstance$IntRangeBase
+accessible	class	net/minecraft/server/level/ServerChunkCache$MainThreadExecutor
+accessible	field	net/minecraft/client/renderer/rendertype/RenderType	state	Lnet/minecraft/client/renderer/rendertype/RenderSetup;
+accessible	field	net/minecraft/client/renderer/rendertype/RenderSetup	textures	Ljava/util/Map;
+accessible	field	net/minecraft/client/renderer/rendertype/RenderSetup	textureTransform	Lnet/minecraft/client/renderer/rendertype/TextureTransform;
+accessible	field	net/minecraft/client/renderer/rendertype/RenderSetup	outputTarget	Lnet/minecraft/client/renderer/rendertype/OutputTarget;
+accessible	field	net/minecraft/client/renderer/rendertype/RenderSetup	layeringTransform	Lnet/minecraft/client/renderer/rendertype/LayeringTransform;
+accessible	class	net/minecraft/client/renderer/rendertype/RenderSetup$TextureBinding
+accessible	field	net/minecraft/client/renderer/feature/ModelFeatureRenderer$Storage	translucentModelSubmits	Ljava/util/List;
+accessible	field	net/minecraft/client/renderer/feature/ModelFeatureRenderer$Storage	solidModelSubmits	Ljava/util/Map;
+accessible	class	com/mojang/blaze3d/opengl/GlCommandEncoder
+accessible	field	com/mojang/blaze3d/opengl/GlBuffer	handle	I
+accessible	method	net/minecraft/world/entity/Display$TextDisplay	getFlags	()B
+accessible	class	net/minecraft/world/level/levelgen/DensityFunctions$TwoArgumentSimpleFunction
+accessible	class	com/mojang/blaze3d/framegraph/FrameGraphBuilder$Handle
+accessible	class	net/minecraft/client/multiplayer/ClientChunkCache$Storage
+accessible	method	net/minecraft/client/multiplayer/ClientChunkCache$Storage	inRange	(II)Z
+accessible	method	net/minecraft/client/multiplayer/ClientChunkCache$Storage	getIndex	(II)I
+accessible	method	net/minecraft/client/multiplayer/ClientChunkCache$Storage	getChunk	(I)Lnet/minecraft/world/level/chunk/LevelChunk;
+accessible	class	net/minecraft/client/OptionInstance$ValueSet
