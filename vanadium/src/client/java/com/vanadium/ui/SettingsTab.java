@@ -41,19 +41,22 @@ import java.util.function.ToIntFunction;
 
 /** The pages of the settings screen, in sidebar order, and the rows each one shows. */
 enum SettingsTab {
-	GENERAL("general", Group.MINECRAFT),
-	QUALITY("quality", Group.MINECRAFT),
-	SETUP("setup", Group.VANADIUM),
-	PACING("pacing", Group.VANADIUM),
-	CULLING("culling", Group.VANADIUM),
-	VISUALS("visuals", Group.VANADIUM),
-	INTERFACE("interface", Group.VANADIUM),
-	ENGINE("engine", Group.VANADIUM),
-	DIAGNOSTICS("diagnostics", Group.VANADIUM);
+	SETUP("setup", Group.SPEED),
+	FRAMES("frames", Group.SPEED),
+	DISTANCE("distance", Group.SPEED),
+	CULLING("culling", Group.SPEED),
+	ENGINE("engine", Group.SPEED),
+	WORLD("world", Group.LOOK),
+	LIGHT("light", Group.LOOK),
+	HUD("hud", Group.LOOK),
+	DISPLAY("display", Group.GAME),
+	MOUSE("mouse", Group.GAME),
+	STATS("stats", Group.GAME);
 
 	enum Group {
-		MINECRAFT,
-		VANADIUM;
+		SPEED,
+		LOOK,
+		GAME;
 
 		private final String titleKey;
 		private final Component titleComponent;
@@ -136,32 +139,52 @@ enum SettingsTab {
 	List<SettingRow> rows(VanadiumConfig c, VanillaVideoOptions vanilla) {
 		List<SettingRow> r = new ArrayList<>(24);
 		switch (this) {
-			case GENERAL -> vanilla.general(r);
-			case QUALITY -> quality(r, c, vanilla);
 			case SETUP -> SetupTool.add(r, c, () -> {
 				List<SettingRow> options = new ArrayList<>();
 				for (SettingsTab page : ALL_TABS) {
-					if (page != SETUP && page != DIAGNOSTICS) options.addAll(page.rows(c, vanilla));
+					if (page != SETUP && page != STATS) options.addAll(page.rows(c, vanilla));
 				}
 				return options;
 			});
-			case PACING -> pacing(r, c, vanilla);
+			case FRAMES -> frames(r, c, vanilla);
+			case DISTANCE -> distance(r, c, vanilla);
 			case CULLING -> culling(r, c);
-			case VISUALS -> visuals(r, c, vanilla);
-			case INTERFACE -> gui(r, c, vanilla);
 			case ENGINE -> engine(r, c);
-			case DIAGNOSTICS -> diagnostics(r, c, vanilla);
+			case WORLD -> world(r, c, vanilla);
+			case LIGHT -> light(r, c);
+			case HUD -> gui(r, c, vanilla);
+			case DISPLAY -> display(r, c, vanilla);
+			case MOUSE -> mouse(r, c);
+			case STATS -> diagnostics(r, c, vanilla);
 		}
 		return r;
 	}
 
-	private static void quality(List<SettingRow> r, VanadiumConfig c, VanillaVideoOptions vanilla) {
-		vanilla.quality(r);
+	private static void world(List<SettingRow> r, VanadiumConfig c, VanillaVideoOptions vanilla) {
+		vanilla.world(r);
 		toggles(r, c, "visualCrispMipmaps");
 		r.add(choice(c, "visualAnisotropicLevel", ANISOTROPY, v -> v == 0 ? text("vanadium.ui.off") : v + "x")
 			.dependsOn("visualCrispMipmaps", () -> c.visualCrispMipmaps));
 		r.add(new SettingRow.Stat("vanadium.stat.terrainFilter", () -> terrainFilter(vanilla), () -> colors.ink)
 			.hintWhen(() -> Component.translatable(terrainFilterHint(vanilla))));
+		r.add(new SettingRow.Header("vanadium.section.terrainVisuals"));
+		vanilla.add(r, vanilla.options.chunkSectionFadeInTime());
+		toggles(r, c, "visualSmoothChunkFade");
+		r.add(slider(c, "visualChunkFadeDurationSeconds", 0.0, 2.0, 0.05,
+			v -> text("vanadium.unit.seconds", String.format(Locale.ROOT, "%.2f", v)))
+			.dependsOn("visualSmoothChunkFade", () -> c.visualSmoothChunkFade));
+	}
+
+	private static void display(List<SettingRow> r, VanadiumConfig c, VanillaVideoOptions vanilla) {
+		vanilla.display(r);
+		r.add(new SettingRow.Header("vanadium.section.camera"));
+		vanilla.camera(r);
+		r.add(cameraToggle(c, "visualSmoothFov", "CameraSmoothFovMixin"));
+		r.add(cameraToggle(c, "visualSmoothEyeHeight", "CameraSmoothEyeHeightMixin"));
+		r.add(cameraToggle(c, "visualSmoothThirdPersonCamera", "CameraSmoothZoomMixin"));
+		r.add(new SettingRow.Header("vanadium.section.windowsInput"));
+		r.add(toggle(c, "borderlessFlipOptimization").enabledWhen(() -> Win32DisplayRuntime.IS_WINDOWS));
+		r.add(toggle(c, "windowsLowLatencyRuntime").enabledWhen(() -> Win32DisplayRuntime.IS_WINDOWS));
 	}
 
 	private static String terrainFilter(VanillaVideoOptions vanilla) {
@@ -196,7 +219,7 @@ enum SettingsTab {
 	}
 
 	/** Everything that decides when a frame reaches the screen: pacer, Vulkan latency, window path, capture. */
-	private static void pacing(List<SettingRow> r, VanadiumConfig c, VanillaVideoOptions vanilla) {
+	private static void frames(List<SettingRow> r, VanadiumConfig c, VanillaVideoOptions vanilla) {
 		r.add(new SettingRow.Header("vanadium.section.limits"));
 		r.add(new SettingRow.Stat("vanadium.stat.limit", () -> {
 			int cap = VisualsDiagnostics.targetFps(Minecraft.getInstance());
@@ -208,22 +231,8 @@ enum SettingsTab {
 			};
 			return (vanilla.options.enableVsync().get() ? text("vanadium.status.sync", limit) : limit) + " · " + owner;
 		}, () -> colors.ink).hintWhen(() -> Component.literal(VanadiumPacerRuntime.statusLine())));
-		r.add(new SettingRow.Action("jumpLimit", host -> host.jump(GENERAL, "extendedFpsLimit")));
-		r.add(new SettingRow.Header("vanadium.section.capture"));
-		r.add(choice(c, "captureOptimizationMode", List.of(VanadiumConfig.CaptureOptimizationMode.values()),
-			m -> text("vanadium.ui." + m.name().toLowerCase(Locale.ROOT))));
-		r.add(choice(c, "captureFpsCapMode", List.of(VanadiumConfig.CaptureFpsCapMode.values()), m -> switch (m) {
-			case OFF -> text("vanadium.ui.off");
-			case REFRESH_RATE -> text("vanadium.capture.refreshRate");
-			default -> text("vanadium.unit.fps", m.name().substring("FPS_".length()));
-		}).dependsOn(
-			() -> !c.framePacerEnabled ? "framePacerEnabled" : "captureOptimizationMode",
-			() -> c.framePacerEnabled && c.captureOptimizationMode != VanadiumConfig.CaptureOptimizationMode.OFF));
-		r.add(new SettingRow.Header("vanadium.section.background"));
-		vanilla.add(r, vanilla.options.inactivityFpsLimit());
-		toggles(r, c, "unfocusedFpsLimitEnabled");
-		r.add(slider(c, "unfocusedFpsLimit", 5, 240, 5, v -> text("vanadium.unit.fps", v.intValue()))
-			.dependsOn("unfocusedFpsLimitEnabled", () -> c.unfocusedFpsLimitEnabled));
+		r.add(FrameRateLimitBinding.row(vanilla.options));
+		vanilla.add(r, vanilla.options.enableVsync());
 		r.add(new SettingRow.Header("vanadium.section.pacing"));
 		toggles(r, c, "framePacerEnabled");
 		r.add(toggle(c, "framePacerLowLatency").dependsOn("framePacerEnabled", () -> c.framePacerEnabled));
@@ -247,10 +256,21 @@ enum SettingsTab {
 				() -> text(presentModeKey()), () -> colors.ink)
 				.hintWhen(() -> Component.translatable(presentModeKey() + ".hint")));
 		}
-		r.add(new SettingRow.Header("vanadium.section.windowsInput"));
-		r.add(toggle(c, "borderlessFlipOptimization").enabledWhen(() -> Win32DisplayRuntime.IS_WINDOWS));
-		r.add(toggle(c, "windowsLowLatencyRuntime").enabledWhen(() -> Win32DisplayRuntime.IS_WINDOWS));
-		mouseOptions(r, c);
+		r.add(new SettingRow.Header("vanadium.section.background"));
+		vanilla.add(r, vanilla.options.inactivityFpsLimit());
+		toggles(r, c, "unfocusedFpsLimitEnabled");
+		r.add(slider(c, "unfocusedFpsLimit", 5, 240, 5, v -> text("vanadium.unit.fps", v.intValue()))
+			.dependsOn("unfocusedFpsLimitEnabled", () -> c.unfocusedFpsLimitEnabled));
+		r.add(new SettingRow.Header("vanadium.section.capture"));
+		r.add(choice(c, "captureOptimizationMode", List.of(VanadiumConfig.CaptureOptimizationMode.values()),
+			m -> text("vanadium.ui." + m.name().toLowerCase(Locale.ROOT))));
+		r.add(choice(c, "captureFpsCapMode", List.of(VanadiumConfig.CaptureFpsCapMode.values()), m -> switch (m) {
+			case OFF -> text("vanadium.ui.off");
+			case REFRESH_RATE -> text("vanadium.capture.refreshRate");
+			default -> text("vanadium.unit.fps", m.name().substring("FPS_".length()));
+		}).dependsOn(
+			() -> !c.framePacerEnabled ? "framePacerEnabled" : "captureOptimizationMode",
+			() -> c.framePacerEnabled && c.captureOptimizationMode != VanadiumConfig.CaptureOptimizationMode.OFF));
 	}
 
 	static SettingRow tearFreeFallback(VanadiumConfig config) {
@@ -261,7 +281,7 @@ enum SettingsTab {
 		return "vanadium.present." + VulkanModernCapabilities.presentMode().name().toLowerCase(Locale.ROOT);
 	}
 
-	private static void mouseOptions(List<SettingRow> r, VanadiumConfig c) {
+	private static void mouse(List<SettingRow> r, VanadiumConfig c) {
 		r.add(new SettingRow.Header("vanadium.section.mouse"));
 		SettingRow.Toggle raw = toggle(c, "windowsBufferedRawMouseInput");
 		SettingRow.Toggle resample = toggle(c, "windowsMouseResampling");
@@ -292,9 +312,11 @@ enum SettingsTab {
 
 	private static void gui(List<SettingRow> r, VanadiumConfig c, VanillaVideoOptions vanilla) {
 		r.add(new SettingRow.Header("vanadium.section.gui"));
-		r.add(new SettingRow.Action("jumpScale", h -> h.jump(GENERAL, "options.guiScale")));
+		vanilla.add(r, vanilla.options.guiScale());
 		vanilla.add(r, vanilla.options.menuBackgroundBlurriness());
-		r.add(new SettingRow.Action("jumpHud", h -> h.jump(DIAGNOSTICS, "vanadium.section.overlay")));
+		vanilla.add(r, vanilla.options.attackIndicator());
+		vanilla.add(r, vanilla.options.showAutosaveIndicator());
+		r.add(new SettingRow.Action("jumpHud", h -> h.jump(STATS, "vanadium.section.overlay")));
 		toggles(r, c, "guiHudRefreshPacing", "guiHudLayerReplay");
 		r.add(new SettingRow.Header("vanadium.section.items"));
 		toggles(r, c, "guiAnimatedItemBaking", "guiGlintRateLimit");
@@ -310,7 +332,12 @@ enum SettingsTab {
 		toggles(r, c, "guiHudFrameCache");
 	}
 
-	private static void culling(List<SettingRow> r, VanadiumConfig c) {
+	private static void distance(List<SettingRow> r, VanadiumConfig c, VanillaVideoOptions vanilla) {
+		r.add(new SettingRow.Header("vanadium.section.distances"));
+		vanilla.add(r, vanilla.options.renderDistance());
+		vanilla.add(r, vanilla.options.simulationDistance());
+		vanilla.add(r, vanilla.options.entityDistanceScaling());
+		vanilla.add(r, vanilla.options.prioritizeChunkUpdates());
 		r.add(new SettingRow.Header("vanadium.section.conductor"));
 		toggles(r, c, "conductorEnabled");
 		r.add(slider(c, "conductorTargetFps", 30, 240, 5, v -> text("vanadium.unit.fps", v.intValue()))
@@ -320,7 +347,6 @@ enum SettingsTab {
 			: text("vanadium.conductor.stage", ConductorRuntime.stage(), FrameConductor.LAST), () -> colors.ink));
 		r.add(new SettingRow.Header("vanadium.section.drawDistances"));
 		r.add(new SettingRow.Note(Component.translatable("vanadium.note.distance")));
-		r.add(new SettingRow.Action("jumpEntity", host -> host.jump(QUALITY, "options.entityDistanceScaling")));
 		toggles(r, c, "drawDistanceLimits");
 		for (String field : List.of("drawDistancePlayers", "drawDistanceNameTags", "drawDistanceMobs", "drawDistanceDetails",
 				"drawDistanceBlockEntities", "drawDistanceSignText", "drawDistanceParticles")) {
@@ -335,6 +361,9 @@ enum SettingsTab {
 			r.add(row);
 		}
 		r.add(new SettingRow.Action("resetDistances", SettingRow.Host::resetDistances));
+	}
+
+	private static void culling(List<SettingRow> r, VanadiumConfig c) {
 		r.add(new SettingRow.Header("vanadium.section.occlusion"));
 		toggles(r, c, "entityOcclusionCulling", "blockEntityOcclusionCulling");
 		r.add(SettingRow.Header.advanced("vanadium.section.modelDrawing"));
@@ -355,7 +384,7 @@ enum SettingsTab {
 
 	private static void engine(List<SettingRow> r, VanadiumConfig c) {
 		r.add(new SettingRow.Header("vanadium.section.compat"));
-		r.add(new SettingRow.Action("jumpHealth", host -> host.jump(DIAGNOSTICS, "vanadium.section.health")));
+		r.add(new SettingRow.Action("jumpHealth", host -> host.jump(STATS, "vanadium.section.health")));
 		if (JavaSettingsHint.available()) {
 			r.add(new SettingRow.Header("vanadium.section.java"));
 			r.add(new SettingRow.Action("javaAdvice", JavaSettingsHint::review));
@@ -397,22 +426,14 @@ enum SettingsTab {
 		}
 	}
 
-	private static void visuals(List<SettingRow> r, VanadiumConfig c, VanillaVideoOptions vanilla) {
-		r.add(new SettingRow.Header("vanadium.section.preset"));
-		vanilla.add(r, vanilla.options.graphicsPreset());
+	private static void light(List<SettingRow> r, VanadiumConfig c) {
 		if (com.vanadium.visuals.IrisCompatService.INSTANCE
 				.hasShaderMenu(RenderPlatform.deviceBackendName())) {
+			r.add(new SettingRow.Header("vanadium.section.shaders"));
 			r.add(new SettingRow.Action("irisShaders", host -> {
 				if (host instanceof VanadiumSettingsScreen screen) screen.openShaderPacks();
 			}));
 		}
-		r.add(new SettingRow.Action("jumpQuality", host -> host.jump(QUALITY, "")));
-		r.add(new SettingRow.Header("vanadium.section.camera"));
-		vanilla.camera(r);
-		r.add(cameraToggle(c, "visualSmoothFov", "CameraSmoothFovMixin"));
-		r.add(cameraToggle(c, "visualSmoothEyeHeight", "CameraSmoothEyeHeightMixin"));
-		r.add(cameraToggle(c, "visualSmoothThirdPersonCamera", "CameraSmoothZoomMixin"));
-
 		if (VisualsRuntime.externalShadersActive()) {
 			r.add(new SettingRow.Stat("vanadium.stat.builtInVisuals",
 				() -> text("vanadium.status.visuals.shaderPack"), () -> UiTheme.WARN));
@@ -463,12 +484,6 @@ enum SettingsTab {
 		}
 		r.add(smoothEntityToggle);
 		toggles(r, c, "visualSmoothLightmap");
-		r.add(new SettingRow.Header("vanadium.section.terrainVisuals"));
-		r.add(new SettingRow.Action("jumpFade", host -> host.jump(QUALITY, "options.chunkFade")));
-		toggles(r, c, "visualSmoothChunkFade");
-		r.add(slider(c, "visualChunkFadeDurationSeconds", 0.0, 2.0, 0.05,
-			v -> text("vanadium.unit.seconds", String.format(Locale.ROOT, "%.2f", v)))
-			.dependsOn("visualSmoothChunkFade", () -> c.visualSmoothChunkFade));
 	}
 
 	private static void diagnostics(List<SettingRow> r, VanadiumConfig c, VanillaVideoOptions vanilla) {
@@ -486,14 +501,14 @@ enum SettingsTab {
 			return stats == null ? Component.translatable("vanadium.stat.hitches.idle")
 				: Component.translatable("vanadium.stat.hitches.hint", String.format(Locale.ROOT, "%.2f", 1500.0 / stats.rate()));
 		}).withTimeline(VisualsDiagnostics::gameplayTimeline));
-		r.add(new SettingRow.Action("jumpRecord", h -> h.jump(DIAGNOSTICS, "vanadium.section.recording")));
-		r.add(new SettingRow.Action("jumpHud", h -> h.jump(DIAGNOSTICS, "vanadium.section.overlay")));
-		r.add(new SettingRow.Action("jumpHealth", h -> h.jump(DIAGNOSTICS, "vanadium.section.health")));
+		r.add(new SettingRow.Action("jumpRecord", h -> h.jump(STATS, "vanadium.section.recording")));
+		r.add(new SettingRow.Action("jumpHud", h -> h.jump(STATS, "vanadium.section.overlay")));
+		r.add(new SettingRow.Action("jumpHealth", h -> h.jump(STATS, "vanadium.section.health")));
 		r.add(new SettingRow.Action("copyReport", host -> reviewText(host, buildDiagnosticsReport(c))));
 		r.add(SettingRow.Header.advanced("vanadium.section.jump"));
-		r.add(new SettingRow.Action("jumpFrames", h -> h.jump(DIAGNOSTICS, "vanadium.section.frames")));
-		r.add(new SettingRow.Action("jumpInput", h -> h.jump(DIAGNOSTICS, "vanadium.section.inputStats")));
-		r.add(new SettingRow.Action("jumpRuntime", h -> h.jump(DIAGNOSTICS, "vanadium.section.runtime")));
+		r.add(new SettingRow.Action("jumpFrames", h -> h.jump(STATS, "vanadium.section.frames")));
+		r.add(new SettingRow.Action("jumpInput", h -> h.jump(STATS, "vanadium.section.inputStats")));
+		r.add(new SettingRow.Action("jumpRuntime", h -> h.jump(STATS, "vanadium.section.runtime")));
 		r.add(new SettingRow.Header("vanadium.section.recording"));
 		r.add(new SettingRow.Stat("vanadium.stat.recorder", PerformanceRecorder::status, () -> PerformanceRecorder.recording() ? UiTheme.GOOD : colors.text));
 		r.add(new SettingRow.Action("record", (row, host) -> {
@@ -548,7 +563,7 @@ enum SettingsTab {
 		}));
 		r.add(SettingRow.Header.advanced("vanadium.section.inputStats"));
 		r.add(new SettingRow.Note(Component.translatable("vanadium.note.sampling")));
-		r.add(new SettingRow.Action("jumpTimer", h -> h.jump(PACING, "framePacerSubMsTimer")));
+		r.add(new SettingRow.Action("jumpTimer", h -> h.jump(FRAMES, "framePacerSubMsTimer")));
 		r.add(new SettingRow.Stat("vanadium.stat.inputJitter", () -> {
 			String value = VisualsDiagnostics.inputJitter();
 			return value == null ? text("vanadium.stat.inputJitter.idle") : value;

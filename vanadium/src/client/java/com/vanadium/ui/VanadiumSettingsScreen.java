@@ -77,7 +77,6 @@ public final class VanadiumSettingsScreen extends Screen implements SettingRow.H
 		"immediatelyfast", "modernui", "gnetum", "exordium", "vulkanmod"};
 	private static final String VERSION = modVersion(VanadiumCommon.MOD_ID);
 	private static final String VERSION_TAG = VERSION.isEmpty() ? "" : "v" + VERSION;
-	private static final String MC_VERSION = modVersion("minecraft");
 	private static final int TOP_ROW_H = 20;
 	private static final int TOOLBAR_H = 20;
 	private static final int BUTTON_MIN_W = 48;
@@ -116,7 +115,7 @@ public final class VanadiumSettingsScreen extends Screen implements SettingRow.H
 	private static final Component SEARCH_HINT = Component.translatable("vanadium.ui.searchHint");
 	private static final Component CHANGED_ONLY = Component.translatable("vanadium.ui.changedOnly");
 
-	private static SettingsTab lastTab = SettingsTab.GENERAL;
+	private static SettingsTab lastTab = SettingsTab.SETUP;
 	private static boolean openingVanilla;
 	/** Shader-backed visuals as of the last completed reload; survives closing the screen. */
 	private static ShaderSettings appliedShaders;
@@ -276,7 +275,7 @@ public final class VanadiumSettingsScreen extends Screen implements SettingRow.H
 		if (!onClose.isEmpty()) actions.add(new SettingRow.Action("onClose", h -> h.details(onClose))
 			.labelledBy(() -> Component.translatable("vanadium.action.onClose", onClose.size())));
 		if (searching()) actions.add(new SettingRow.Action("clearSearch", h -> filter("")));
-		actions.add(new SettingRow.Action("diagnostics", h -> jump(SettingsTab.DIAGNOSTICS, "vanadium.section.health")));
+		actions.add(new SettingRow.Action("diagnostics", h -> jump(SettingsTab.STATS, "vanadium.section.health")));
 		actions.add(new SettingRow.Action("motion", h -> reducedMotion = !reducedMotion)
 			.labelledBy(() -> Component.translatable(reducedMotion ? "vanadium.action.motionOn" : "vanadium.action.motionOff")));
 		actions.add(new SettingRow.Action("vanilla", h -> { back(); openVanilla(); }));
@@ -285,11 +284,11 @@ public final class VanadiumSettingsScreen extends Screen implements SettingRow.H
 		if (shadersDirty) actions.add(new SettingRow.Action("reloadShaders", h -> { back(); reloadShaders(); }));
 		if (FrameRateLimitBinding.canMatch(displayHz())) {
 			actions.add(new SettingRow.Action("matchHz", h -> {
-				for (SettingRow row : tabRowsFor(SettingsTab.GENERAL)) {
+				for (SettingRow row : tabRowsFor(SettingsTab.FRAMES)) {
 					if (FrameRateLimitBinding.matchDisplay(row, this)) break;
 				}
 				back();
-			}).labelledBy(() -> Component.translatable("vanadium.action.matchHz", displayHz())));
+			}));
 		}
 		details(actions);
 	}
@@ -458,7 +457,7 @@ public final class VanadiumSettingsScreen extends Screen implements SettingRow.H
 	}
 
 	public VanadiumSettingsScreen(Screen parent) {
-		super(endSpeedTest(), VideoFont.create(Minecraft.getInstance().font), Component.translatable("vanadium.settings.title"));
+		super(endSpeedTest(), Minecraft.getInstance().font, Component.translatable("vanadium.settings.title"));
 		this.parent = parent;
 		RestartGate.capture(cfg);
 		if (appliedShaders == null) {
@@ -525,7 +524,7 @@ public final class VanadiumSettingsScreen extends Screen implements SettingRow.H
 		width = minecraft.getWindow().getWidth() / pixels;
 		height = minecraft.getWindow().getHeight() / pixels;
 		VideoSurface.unit(pixels);
-		VideoFont.refresh(font);
+		VideoFont.refresh();
 		endPreview();
 		java.util.Arrays.fill(railLabels, null);
 		displayLabel = null;
@@ -690,7 +689,15 @@ public final class VanadiumSettingsScreen extends Screen implements SettingRow.H
 	}
 
 	private int chipWidth() {
-		return Math.min(frameW / 3, 104);
+		return Math.min(frameW / 3, font.width(displayLabel()) + 24);
+	}
+
+	private String displayLabel() {
+		if (displayLabel == null) {
+			String api = RenderPlatform.deviceBackendName();
+			displayLabel = api != null ? api : VisualsDiagnostics.backendName();
+		}
+		return displayLabel;
 	}
 
 	private int chipLeft() {
@@ -725,7 +732,6 @@ public final class VanadiumSettingsScreen extends Screen implements SettingRow.H
 
 	@Override
 	public void removed() {
-		VideoFont.release(font);
 		endPreview();
 		if (watching) {
 			watching = false;
@@ -764,7 +770,7 @@ public final class VanadiumSettingsScreen extends Screen implements SettingRow.H
 		var review = new ArrayList<SettingRow>();
 		var edits = new ArrayList<SettingRow.OptionRow<?>>();
 		int skipped = 0;
-		for (SettingRow row : tabRowsFor(distances ? SettingsTab.CULLING : tab)) {
+		for (SettingRow row : tabRowsFor(distances ? SettingsTab.DISTANCE : tab)) {
 			if (row instanceof SettingRow.OptionRow<?> option && option.binding.modified()) {
 				if (distances && (!option.binding.id().startsWith("drawDistance") || option.binding.id().equals("drawDistanceLimits"))) continue;
 				if (!option.enabled()) { skipped++; continue; }
@@ -1301,7 +1307,7 @@ public final class VanadiumSettingsScreen extends Screen implements SettingRow.H
 	}
 
 	private TerrainFilterPreview availableTerrainPreview() {
-		if (tab == SettingsTab.QUALITY && !searching() && minecraft.level != null
+		if (tab == SettingsTab.WORLD && !searching() && minecraft.level != null
 				&& !shadersDirty && !vanilla.needsTextureReload()
 				&& (Object) minecraft.levelRenderer instanceof TerrainFilterPreview.Access access) {
 			TerrainFilterPreview preview = access.vanadium$terrainFilterPreview();
@@ -1449,7 +1455,7 @@ public final class VanadiumSettingsScreen extends Screen implements SettingRow.H
 		boolean hover = inside(mouseX, mouseY, sx, searchY, sw, TOP_ROW_H);
 		VideoSurface.draw(g, sx, searchY, sw, TOP_ROW_H, VideoSurface.BOX, focused || hover ? colors.fieldHover : colors.field,
 			focused ? UiTheme.withAlpha(colors.marker, .69) : hover ? colors.outlineHot : colors.outline);
-		VideoFont.centered(g, font, RailIcons.SEARCH, sx + 3, searchY, 14, TOP_ROW_H,
+		PixelIcons.draw(g, PixelIcons.SEARCH, sx + 3, searchY, 14, TOP_ROW_H,
 			focused ? colors.ink : colors.secondary);
 		if (!focused && searchBox.getValue().isEmpty()) {
 			if (placeholderTab != tab) {
@@ -1476,17 +1482,12 @@ public final class VanadiumSettingsScreen extends Screen implements SettingRow.H
 				matches.isEmpty() ? colors.muted : colors.secondary, false);
 		}
 
-		int hz = VanadiumPacerRuntime.detectedRefreshRate(minecraft);
-		if (displayLabel == null || displayHz != hz) {
-			displayHz = hz;
-			String api = RenderPlatform.deviceBackendName();
-			displayLabel = hz > 0 && api != null ? api + " · " + hz + " Hz" : VisualsDiagnostics.backendName();
-		}
+		displayHz = VanadiumPacerRuntime.detectedRefreshRate(minecraft);
 		int chipW = chipWidth();
 		int chipX = chipLeft();
 		boolean chipHover = inside(mouseX, mouseY, chipX, titleY, chipW, TOP_ROW_H);
 		VideoSurface.draw(g, chipX, titleY, chipW, TOP_ROW_H, VideoSurface.BOX, chipHover ? colors.fieldHover : colors.field, chipHover ? colors.outlineHot : colors.outline);
-		String backend = font.width(displayLabel) <= chipW - 16 ? displayLabel
+		String backend = font.width(displayLabel()) <= chipW - 16 ? displayLabel()
 			: UiTheme.fit(font, VisualsDiagnostics.backendName(), chipW - 16);
 		int nameW = font.width(backend);
 		int dot = 4;
@@ -1542,7 +1543,7 @@ public final class VanadiumSettingsScreen extends Screen implements SettingRow.H
 			int base = searching() && found == null ? colors.muted : colors.secondary;
 			int color = selected ? colors.text : UiTheme.lerpColor(base, colors.text, anim);
 			int ty = UiTheme.centerY(font, y, tabH);
-			VideoFont.centered(g, font, RailIcons.tab(t), frameX + 6, y, 14, tabH, selected ? colors.ink : color);
+			PixelIcons.draw(g, PixelIcons.tab(t), frameX + 6, y, 14, tabH, selected ? colors.ink : color);
 			g.text(font, cached.title(), frameX + 24, ty, color, true);
 			if (found != null) {
 				int badgeW = Math.max(12, cached.badgeWidth() + 6);
@@ -1562,7 +1563,7 @@ public final class VanadiumSettingsScreen extends Screen implements SettingRow.H
 			VideoSurface.draw(g, frameX, y, railW, TOP_ROW_H, VideoSurface.BOX, active ? colors.selection : hover ? colors.hover : colors.raised,
 				active ? colors.marker : hover ? colors.outlineHot : colors.outline);
 			int ty = UiTheme.centerY(font, y, TOP_ROW_H);
-			VideoFont.centered(g, font, RailIcons.FILTER, frameX + 6, y, 14, TOP_ROW_H, colors.ink);
+			PixelIcons.draw(g, PixelIcons.CHANGED, frameX + 6, y, 14, TOP_ROW_H, colors.ink);
 			g.text(font, UiTheme.fit(font, cachedChangedOnly, railW - (active ? 41 : 30)), frameX + 24, ty, colors.text, true);
 			if (active) g.text(font, "x", frameX + railW - 13, ty, colors.text, true);
 		}
@@ -1613,7 +1614,7 @@ public final class VanadiumSettingsScreen extends Screen implements SettingRow.H
 		int ty = y + (groupH - 6) / 2 + 1;
 		String name = group.titleComponent().getString().toUpperCase(java.util.Locale.ROOT);
 		VideoFont.small(g, font, name, textX, ty, colors.muted);
-		String version = group == SettingsTab.Group.VANADIUM ? expanded ? "" : VERSION_TAG : MC_VERSION;
+		String version = group != SettingsTab.Group.SPEED || expanded ? "" : VERSION_TAG;
 		int versionW = VideoFont.smallWidth(font, version);
 		if (textX + VideoFont.smallWidth(font, name) + 8 + versionW <= frameX + railW - 6) {
 			VideoFont.small(g, font, version, frameX + railW - 6 - versionW, ty, colors.muted);
@@ -2597,7 +2598,7 @@ public final class VanadiumSettingsScreen extends Screen implements SettingRow.H
 		int chipX = chipLeft();
 		if (button == InputConstants.MOUSE_BUTTON_LEFT && inside(mx, my, chipX, titleY, chipW, TOP_ROW_H)) {
 			setFocused(null);
-			jump(SettingsTab.DIAGNOSTICS, "vanadium.section.health");
+			jump(SettingsTab.STATS, "vanadium.section.health");
 			return true;
 		}
 		if (getFocused() == searchBox) {

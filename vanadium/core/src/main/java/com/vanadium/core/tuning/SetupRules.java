@@ -31,6 +31,10 @@ public final class SetupRules {
 	private static final List<String> VISUALS = List.of("visualSmoothFog", "visualGradientDithering", "visualEnhancedAmbientOcclusion",
 		"visualSmoothChunkFade", "visualSmoothEntityLighting", "visualSmoothLightmap", "visualSmoothThirdPersonCamera",
 		"visualSmoothEyeHeight", "visualSmoothFov", "visualDynamicLights", "visualCrispMipmaps", "visualAtmosphericHorizon");
+	/** The ones that frames, mobs or new chunks take longer with. */
+	private static final List<String> COSTLY_VISUALS = List.of("visualSmoothFog", "visualGradientDithering", "visualAtmosphericHorizon",
+		"visualDynamicLights", "visualHeldWorldLight", "visualSmoothChunkFade", "visualSmoothLightmap", "visualSmoothEntityLighting",
+		"visualEnhancedAmbientOcclusion");
 	/** Below this share of the wanted frame rate a PC counts as too slow for its settings. */
 	private static final double KEEPS_UP = 0.9;
 
@@ -76,10 +80,6 @@ public final class SetupRules {
 
 	static Map<String, Rule> rules(Goal goal, Tier tier, PcProfile pc) {
 		Map<String, Rule> r = new LinkedHashMap<>();
-		if (goal == Goal.LOW_END) {
-			lowEnd(r, tier == Tier.MINIMAL);
-			return r;
-		}
 		boolean slow = tier.compareTo(Tier.BASIC) <= 0;
 		for (String field : optimizations()) r.put(field, one(true));
 		r.put("leavesCullingMode", one("DEPTH", "CHECK_SURROUNDING", "FAST_OPAQUE"));
@@ -89,8 +89,9 @@ public final class SetupRules {
 		switch (goal) {
 			case REPAIR -> repair(r, slow);
 			case MAX_FPS -> maxFps(r, tier, slow, pc.hz());
-			case BALANCED -> balanced(r, tier, slow);
+			case BALANCED -> balanced(r, tier, slow, pc.hz());
 			case QUALITY -> quality(r, tier, slow);
+			case LOW_END -> lowEnd(r, tier == Tier.MINIMAL, pc.hz());
 		}
 		// Far chunks fill the memory first.
 		if (pc.heapMb() < 3000) {
@@ -112,90 +113,122 @@ public final class SetupRules {
 		r.put("visualHeldWorldLight", one(false));
 	}
 
+	/** Everything Minecraft and Vanadium draw or work out only for looks. */
 	private static void lighterEffects(Map<String, Rule> r, boolean slow) {
-		r.put("options.biomeBlendRadius", range(0, slow ? 0 : 1));
-		r.put("options.weatherRadius", range(0, slow ? 3 : 5));
+		r.put("options.biomeBlendRadius", range(0, 0));
+		r.put("options.weatherRadius", range(0, 3));
 		r.put("options.renderClouds", one("OFF"));
-		r.put("options.particles", slow ? one("MINIMAL") : one("DECREASED", "MINIMAL"));
+		r.put("options.renderCloudsDistance", range(2, 32));
+		r.put("options.particles", one("MINIMAL"));
 		r.put("options.entityShadows", one(false));
+		r.put("options.vignette", one(false));
 		r.put("options.cutoutLeaves", one(false));
 		r.put("options.improvedTransparency", one(false));
 		r.put("options.textureFiltering", one("NONE"));
+		r.put("options.maxAnisotropy", range(1, 1));
+		// Without the smaller copies, far away blocks read their full textures.
+		r.put("options.mipmapLevels", range(2, 4));
 		r.put("options.chunkFade", range(0, 0));
 		r.put("options.accessibility.menu_background_blurriness", range(0, 0));
-		if (slow) r.put("options.ao", one(false));
-		r.put("visualAnisotropicLevel", range(0, slow ? 0 : 2));
-		r.put("visualDynamicLights", one(false));
-		r.put("visualHeldWorldLight", one(false));
-		r.put("visualSmoothChunkFade", one(false));
-	}
-
-	/** Reduce work in busy scenes without changing the player's frame pacing or driver overrides. */
-	private static void lowEnd(Map<String, Rule> r, boolean minimal) {
-		lighterEffects(r, true);
-		r.put("options.renderDistance", range(2, minimal ? 5 : 8));
-		r.put("options.simulationDistance", range(2, 5));
-		r.put("drawDistanceLimits", one(true));
-		r.put("drawDistanceDetails", range(8, minimal ? 12 : 20));
-		r.put("drawDistanceBlockEntities", range(8, minimal ? 16 : 24));
-		r.put("drawDistanceSignText", range(8, minimal ? 12 : 16));
-		r.put("drawDistanceParticles", range(8, minimal ? 12 : 20));
-		r.put("particleCulling", one(true));
-		r.put("maxParticlesPerSheet", range(512, minimal ? 512 : 1024));
-	}
-
-	private static void maxFps(Map<String, Rule> r, Tier tier, boolean slow, int hz) {
-		lighterEffects(r, slow);
-		r.put("options.renderDistance", range(2, pick(tier, 5, 8, 10, 12)));
-		r.put("options.simulationDistance", range(2, pick(tier, 5, 5, 8, 8)));
-		r.put("options.entityDistanceScaling", range(0, tier == Tier.MINIMAL ? 0.5 : slow ? 0.75 : 1));
 		r.put("options.prioritizeChunkUpdates", one("NONE"));
+		// Only slows chunks down, so a fast PC may keep it.
+		if (slow) r.put("options.ao", one(false));
+		r.put("guiGlintFps", range(10, 20));
+		r.put("engineParallelChunkLoading", one(false));
+		r.put("visualAnisotropicLevel", range(0, 0));
+		for (String visual : COSTLY_VISUALS) r.put(visual, one(false));
+	}
+
+	/** How far mobs and small things are drawn. A shorter distance of the player's own stays. */
+	private static void distances(Map<String, Rule> r, int mobs, int details, int blockEntities, int signs, int particles) {
+		r.put("drawDistanceLimits", one(true));
+		r.put("drawDistancePlayers", range(8, 64));
+		r.put("drawDistanceNameTags", range(8, 48));
+		r.put("drawDistanceMobs", range(8, mobs));
+		r.put("drawDistanceDetails", range(8, details));
+		r.put("drawDistanceBlockEntities", range(8, blockEntities));
+		r.put("drawDistanceSignText", range(8, signs));
+		r.put("drawDistanceParticles", range(8, particles));
+	}
+
+	/** Hides far things a little sooner while the frame rate is under what the screen shows. */
+	private static void holdFps(Map<String, Rule> r, int hz) {
+		r.put("conductorEnabled", one(true));
+		if (hz > 0) {
+			int target = Math.clamp((hz + 2) / 5 * 5, 30, 240);
+			r.put("conductorTargetFps", range(target, target));
+		}
+	}
+
+	/** No waiting for the screen, and no frame limit unless {@code limit} is one. */
+	private static void frameLimit(Map<String, Rule> r, int limit) {
 		r.put("options.vsync", one(false));
-		// Frames the screen cannot show only heat up a weak PC, which then slows down.
-		int limit = slow && hz > 0 ? Math.clamp((hz + 9) / 10 * 10, 60, 250) : 0;
 		// Minecraft's slider ends in "Unlimited" at 260. Vanadium's own limit uses 0 for it.
 		r.put("options.framerateLimit", limit == 0 ? range(260, 260) : range(limit, limit));
 		r.put("extendedFpsLimit", range(limit, limit));
 		// Reflex holds every frame back until the graphics card is ready for it.
 		r.put("backendVulkanLowLatency", one("OFF"));
-		r.put("engineParallelChunkLoading", one(false));
-		r.put("drawDistanceLimits", one(true));
-		r.put("maxParticlesPerSheet", range(512, 4096));
-		r.put("guiGlintFps", range(10, 20));
-		// Every pixel of the world pays for these.
-		r.put("visualAnisotropicLevel", range(0, 0));
-		r.put("visualSmoothFog", one(false));
-		r.put("visualGradientDithering", one(false));
-		r.put("visualAtmosphericHorizon", one(false));
-		r.put("visualDynamicLights", one(false));
-		r.put("visualHeldWorldLight", one(false));
-		r.put("visualSmoothChunkFade", one(false));
 	}
 
-	private static void balanced(Map<String, Rule> r, Tier tier, boolean slow) {
-		r.put("options.renderDistance", range(pick(tier, 5, 8, 10, 12), pick(tier, 6, 10, 14, 20)));
-		r.put("options.simulationDistance", range(5, pick(tier, 5, 6, 10, 12)));
+	/** Frames the screen cannot show only heat up a weak PC, which then slows down. */
+	private static int screenLimit(int hz) {
+		return hz > 0 ? Math.clamp((hz + 9) / 10 * 10, 60, 250) : 0;
+	}
+
+	private static void lowEnd(Map<String, Rule> r, boolean minimal, int hz) {
+		lighterEffects(r, true);
+		frameLimit(r, screenLimit(hz));
+		holdFps(r, hz);
+		distances(r, minimal ? 24 : 32, minimal ? 12 : 20, minimal ? 16 : 24, minimal ? 12 : 16, minimal ? 12 : 20);
+		r.put("options.renderDistance", range(2, minimal ? 5 : 8));
+		r.put("options.simulationDistance", range(2, 5));
+		r.put("options.entityDistanceScaling", range(0, minimal ? 0.5 : 0.75));
+		r.put("maxParticlesPerSheet", range(512, minimal ? 512 : 1024));
+	}
+
+	private static void maxFps(Map<String, Rule> r, Tier tier, boolean slow, int hz) {
+		lighterEffects(r, slow);
+		frameLimit(r, slow ? screenLimit(hz) : 0);
+		holdFps(r, hz);
+		distances(r, slow ? 32 : 48, slow ? 16 : 24, slow ? 24 : 32, slow ? 12 : 16, slow ? 16 : 24);
+		r.put("options.renderDistance", range(2, pick(tier, 5, 8, 8, 10)));
+		r.put("options.simulationDistance", range(2, pick(tier, 5, 5, 5, 6)));
+		r.put("options.entityDistanceScaling", range(0, tier == Tier.MINIMAL ? 0.5 : 0.75));
+		r.put("maxParticlesPerSheet", range(512, slow ? 1024 : 4096));
+	}
+
+	private static void balanced(Map<String, Rule> r, Tier tier, boolean slow, int hz) {
+		frameLimit(r, slow ? screenLimit(hz) : 0);
+		holdFps(r, hz);
+		distances(r, slow ? 48 : 64, slow ? 24 : 40, slow ? 32 : 64, slow ? 16 : 32, slow ? 24 : 48);
+		r.put("options.renderDistance", range(pick(tier, 5, 8, 10, 12), pick(tier, 6, 10, 12, 16)));
+		r.put("options.simulationDistance", range(5, pick(tier, 5, 6, 8, 10)));
 		r.put("options.entityDistanceScaling", range(slow ? 0.5 : 0.75, tier == Tier.MINIMAL ? 0.75 : 1));
-		r.put("options.biomeBlendRadius", range(0, slow ? 1 : 3));
-		r.put("options.weatherRadius", range(3, slow ? 5 : 10));
+		r.put("options.biomeBlendRadius", range(0, slow ? 1 : 2));
+		r.put("options.weatherRadius", range(3, 5));
+		r.put("options.renderClouds", tier == Tier.MINIMAL ? one("OFF") : one("FAST", "OFF"));
+		r.put("options.renderCloudsDistance", range(2, 64));
+		r.put("options.particles", one("DECREASED", "MINIMAL"));
+		r.put("options.entityShadows", one(!slow));
+		r.put("options.cutoutLeaves", one(tier != Tier.MINIMAL));
+		r.put("options.ao", one(true));
+		r.put("options.mipmapLevels", range(2, 4));
+		r.put("options.chunkFade", range(0, 0.75));
 		r.put("options.improvedTransparency", one(false));
 		r.put("options.textureFiltering", slow ? one("NONE") : one("NONE", "ANISOTROPIC"));
+		r.put("options.maxAnisotropy", range(1, 2));
+		r.put("options.accessibility.menu_background_blurriness", range(0, slow ? 0 : 5));
+		r.put("options.prioritizeChunkUpdates", one("NONE"));
 		r.put("maxParticlesPerSheet", range(2048, 16384));
-		r.put("visualAnisotropicLevel", range(0, slow ? 2 : 8));
+		r.put("guiGlintFps", range(20, 60));
+		r.put("visualAnisotropicLevel", range(0, slow ? 2 : 4));
 		r.put("engineParallelChunkLoading", one(false));
-		if (slow) {
-			r.put("options.renderClouds", one("FAST", "OFF"));
-			r.put("options.particles", one("DECREASED", "MINIMAL"));
-			r.put("options.entityShadows", one(false));
-			r.put("visualHeldWorldLight", one(false));
-		}
-		if (tier == Tier.MINIMAL) {
-			r.put("options.renderClouds", one("OFF"));
-			r.put("options.cutoutLeaves", one(false));
-			r.put("visualDynamicLights", one(false));
-		}
+		r.put("visualHeldWorldLight", one(false));
+		if (slow) r.put("visualSmoothLightmap", one(false));
+		if (tier == Tier.MINIMAL) r.put("visualDynamicLights", one(false));
 	}
 
+	/** Leaves VSync and the frame limit to the player: neither changes the picture. */
 	private static void quality(Map<String, Rule> r, Tier tier, boolean slow) {
 		r.put("options.renderDistance", range(pick(tier, 6, 10, 14, 20), pick(tier, 8, 12, 20, 64)));
 		r.put("options.simulationDistance", range(5, pick(tier, 6, 8, 12, 64)));
@@ -203,6 +236,7 @@ public final class SetupRules {
 		r.put("options.biomeBlendRadius", range(slow ? 1 : 2, slow ? 2 : 7));
 		r.put("options.weatherRadius", range(slow ? 5 : 10, 10));
 		r.put("options.renderClouds", slow ? one("FAST", "FANCY") : one("FANCY"));
+		r.put("options.renderCloudsDistance", range(slow ? 32 : 128, 128));
 		r.put("options.particles", one("ALL"));
 		r.put("options.entityShadows", one(true));
 		r.put("options.cutoutLeaves", one(true));
@@ -211,8 +245,11 @@ public final class SetupRules {
 		r.put("options.mipmapLevels", range(4, 4));
 		r.put("options.chunkFade", range(0.5, 2));
 		r.put("options.textureFiltering", slow ? one("NONE", "ANISOTROPIC") : one("ANISOTROPIC", "RGSS"));
+		r.put("options.maxAnisotropy", range(slow ? 1 : 2, slow ? 2 : 3));
 		if (tier != Tier.STRONG) r.put("options.improvedTransparency", one(false));
 		r.put("drawDistanceLimits", one(false));
+		// It trades detail for speed, which is not what this setup is for.
+		if (!slow) r.put("conductorEnabled", one(false));
 		r.put("maxParticlesPerSheet", range(slow ? 8192 : 16384, 65536));
 		r.put("guiGlintFps", range(60, 240));
 		r.put("visualAnisotropicLevel", range(slow ? 2 : 8, slow ? 4 : 16));
