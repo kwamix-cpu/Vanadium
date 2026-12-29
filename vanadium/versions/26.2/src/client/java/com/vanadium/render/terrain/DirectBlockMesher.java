@@ -95,7 +95,6 @@ public final class DirectBlockMesher {
 	private boolean cutoutLeaves;
 	private boolean corrected;
 	private int @Nullable [] contrast;
-	private float flatShade;
 
 	// The block being built.
 	private StateMesh mesh;
@@ -216,7 +215,6 @@ public final class DirectBlockMesher {
 		for (int d = 0; d < 6; d++) {
 			this.faceShade[d] = lighting.byFace(DIRECTIONS[d]);
 		}
-		this.flatShade = lighting.up();
 		this.grid.reset(region, originX, originY, originZ);
 	}
 
@@ -384,7 +382,7 @@ public final class DirectBlockMesher {
 			}
 		}
 		Arrays.fill(this.lights, light);
-		Arrays.fill(this.colors, ARGB.gray(quad.shade ? this.faceShade[quad.face] : this.flatShade));
+		Arrays.fill(this.colors, ARGB.gray(this.faceShade[quad.shade]));
 	}
 
 	private void lightSmooth(MeshPart.Quad quad) {
@@ -395,7 +393,7 @@ public final class DirectBlockMesher {
 			this.litFaces |= 1 << key;
 			this.sample(face, quad.face, front);
 		}
-		float shade = quad.shade ? this.faceShade[quad.face] : this.flatShade;
+		float shade = this.faceShade[quad.shade];
 		int[] vertices = tables.vertices[quad.face];
 		float[] weights = quad.weights;
 		if (weights == null) {

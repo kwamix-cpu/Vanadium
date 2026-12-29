@@ -1,0 +1,39 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "com.vanadium.mixin.client",
+  "compatibilityLevel": "JAVA_25",
+  "plugin": "com.vanadium.mixin.VanadiumClientMixinPlugin",
+  "client": [
+    "backend.GlCommandEncoderDxgiMixin",
+    "backend.GlDeviceDxgiSwapMixin",
+    "engine.CameraFluidFastMixin",
+    "engine.FeatureRenderDispatcherModelsMixin",
+    "engine.LightmapMixin",
+    "fastwrite.ItemQuadMixin",
+    "fastwrite.ItemQuadRunMixin",
+    "fastwrite.ItemTransformRotationMixin",
+    "fastwrite.VertexRunPairMixin",
+    "fastwrite.VertexRunQuadMixin",
+    "gui.CameraProjectionUseMixin",
+    "gui.GameRendererHudPaceMixin",
+    "gui.GuiItemPaceMixin",
+    "gui.GuiItemPositionMixin",
+    "gui.GuiSpriteUseMixin",
+    "terrain.ArenaLevelRendererMixin",
+    "terrain.ArenaMeshOrderMixin",
+    "terrain.ArenaReservationMixin",
+    "terrain.ArenaSectionMeshMixin",
+    "terrain.ArenaSectionUploadMixin",
+    "terrain.ArenaTaskOrderMixin",
+    "terrain.CameraCullFrustumReuseMixin",
+    "terrain.FrustumFastMixin",
+    "terrain.RenderSectionReleaseMixin",
+    "terrain.SectionSliceForgetMixin",
+    "terrain.VisGraphFastMixin",
+    "ui.VideoSettingsScreenMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

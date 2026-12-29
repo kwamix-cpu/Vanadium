@@ -1,0 +1,22 @@
+package com.vanadium.mixin.client.engine;
+
+import com.vanadium.visuals.PerformanceRecorder;
+import com.mojang.blaze3d.systems.RenderSystem;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+/** Later versions mark this wait themselves. */
+@Mixin(RenderSystem.class)
+abstract class RecorderSwapMixin {
+	@Inject(method = "flipFrame", at = @At("HEAD"))
+	private static void vanadium$swap(CallbackInfo ci) {
+		PerformanceRecorder.enter("swapBuffers");
+	}
+
+	@Inject(method = "flipFrame", at = @At("RETURN"))
+	private static void vanadium$swapped(CallbackInfo ci) {
+		PerformanceRecorder.exit();
+	}
+}

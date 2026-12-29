@@ -98,7 +98,7 @@ final class LightGrid {
 		int space = block | sky << 4;
 		int lit = state.emissiveRendering() ? 0xFF : Math.max(block, state.getLightEmission()) | sky << 4;
 		int cell = PRESENT | lit | space << 8 | this.shadeIndex(state.getShadeBrightness(region, pos)) << SHADE_SHIFT;
-		if (state.getLightDampening() == 0 || !state.isViewBlocking(region, pos)) {
+		if (BlockShade.clear(state, region, pos)) {
 			cell |= CLEAR;
 		}
 		if (state.isSolidRender()) {

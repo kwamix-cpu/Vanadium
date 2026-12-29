@@ -1,12 +1,25 @@
 # Vanadium
 
-One Fabric performance mod for Minecraft 26.2, in place of several. It covers chunk building, terrain drawing, mobs, particles, the HUD, memory, loading, world generation, networking and frame pacing.
+One Fabric performance mod for Minecraft 1.21.11 to 26.3, in place of several. It covers chunk building, terrain drawing, mobs, particles, the HUD, memory, loading, world generation, networking and frame pacing.
 
-Beta. Needs Java 25 and Fabric Loader 0.20 or newer. Fabric API is optional. Use it instead of Ephemera and Sodium: it refuses to start next to Ephemera, and switches its own terrain engine off next to Sodium.
+Beta. Needs Fabric Loader 0.20 or newer. Fabric API is optional. Use it instead of Ephemera and Sodium: it refuses to start next to Ephemera, and switches its own terrain engine off next to Sodium.
 
 It runs next to Polydium, ImmediatelyFast, Lithium, C2ME, BadOptimizations, Particle Core and similar mods. Where one of them changes the same code, Vanadium's version switches itself off and theirs is used.
 
 Settings are under **Options → Video Settings**.
+
+## Minecraft versions
+
+Each Minecraft version has its own jar. Take the one that names your version.
+
+| Jar | Minecraft | Java | Graphics |
+|---|---|---|---|
+| `mc26.3` | 26.3 | 25 | Vulkan and OpenGL |
+| `mc26.2` | 26.2 | 25 | Vulkan and OpenGL |
+| `mc26.1-26.1.2` | 26.1, 26.1.1 and 26.1.2 | 25 | OpenGL |
+| `mc1.21.11` | 1.21.11 | 21 | OpenGL |
+
+Minecraft itself has no Vulkan before 26.2. The two OpenGL jars have the same menu, Auto Setup, Hold my FPS, culling, mob and particle drawing, frame pacing and engine parts, and their own terrain drawing. They leave out what is built on the newer renderer: the direct chunk builder, kept name tags and world text, the late sky, the vignette skip and everything Vulkan. Minecraft 26.3 already draws its sky sparingly by itself, so that part is left out there too.
 
 ## What is new here
 
@@ -51,7 +64,9 @@ To repeat it: `./gradlew -I tools/bench/bench.init.gradle runClient -Pvanadium.b
 
 ## Building
 
-`./gradlew build` with JDK 25. The jar is in `build/libs`.
+`./gradlew build` with JDK 25 builds the jar for 26.2 into `build/libs`. For another version add `-Pvanadium.minecraft=1.21.11`, `26.1.2` or `26.3`; its jar goes to `build/minecraft-<version>/libs`. `26.1` and `26.1.1` also work there, to test the 26.1.2 code against those games. The list is in `gradle/minecraft-versions.json`.
+
+Shared code is in `src`. `versions/<version>` holds what differs, `versions/opengl` is shared by 1.21.11 and 26.1.x, and most of 26.3 is derived from 26.2 while building.
 
 ## Licence and credits
 

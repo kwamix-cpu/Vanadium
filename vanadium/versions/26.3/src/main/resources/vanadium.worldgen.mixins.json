@@ -1,0 +1,40 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "com.vanadium.mixin.common.worldgen",
+  "compatibilityLevel": "JAVA_25",
+  "overwrites": {
+    "conformVisibility": true
+  },
+  "plugin": "com.vanadium.mixin.VanadiumCommonMixinPlugin",
+  "mixins": [
+    "AnyOfRuleTestFastMixin",
+    "AquiferFastMixin",
+    "BeardifierFastMixin",
+    "BiomeManagerFastMixin",
+    "BlenderFastMixin",
+    "BlendingDataFastMixin",
+    "ChunkGeneratorBiomePoolMixin",
+    "CubicSplineFastMixin",
+    "FeaturePlacerFastMixin",
+    "GradientNoiseFastMixin",
+    "MaterialColumnFastMixin",
+    "MaterialRuleContextPoolMixin",
+    "MaterialSystemFastMixin",
+    "MultiNoiseBiomeSourcePoolMixin",
+    "NoiseChunkCloseMixin",
+    "OreFeatureFastMixin",
+    "OreVeinRuleFastMixin",
+    "PerlinNoiseFastMixin",
+    "PlacedFeatureFastMixin",
+    "RandomStatePoolMixin",
+    "SamplerContextCacheCellAccessor",
+    "SamplerContextCloseMixin",
+    "SmearedPerlinNoiseFastMixin",
+    "VerticalGradientFastMixin",
+    "XoroshiroPositionalFastMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
