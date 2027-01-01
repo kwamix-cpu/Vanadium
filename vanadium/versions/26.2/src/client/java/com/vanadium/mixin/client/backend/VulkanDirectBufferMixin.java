@@ -39,7 +39,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import static org.lwjgl.vulkan.VK12.vkDestroyBufferView;
 
-@Mixin(VulkanGpuBuffer.Direct.class)
+@Mixin(value = VulkanGpuBuffer.Direct.class, priority = 500)
 abstract class VulkanDirectBufferMixin implements VulkanBufferViews, PersistentUnmap.Owner, VulkanPersistentWriteAccess {
 	@Shadow @Final protected VulkanDevice device;
 	@Shadow @Final private long vmaAllocation;

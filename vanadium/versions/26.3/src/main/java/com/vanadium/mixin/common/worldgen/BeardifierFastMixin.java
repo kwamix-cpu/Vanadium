@@ -22,7 +22,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * {@code List.iterator()} allocations per block sample in {@code sampleValueUnchecked} and
  * short-circuiting out-of-range pieces/junctions immediately. Bit-exact float parity with 26.3.
  */
-@Mixin(Beardifier.class)
+@Mixin(value = Beardifier.class, priority = 500)
 abstract class BeardifierFastMixin {
 	@Unique private static final int EP$MODE_BURY = 1;
 	@Unique private static final int EP$MODE_BEARD_THIN = 2;

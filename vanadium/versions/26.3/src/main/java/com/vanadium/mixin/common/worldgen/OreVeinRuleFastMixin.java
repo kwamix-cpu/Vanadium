@@ -18,7 +18,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
 
-@Mixin(OreVeinRule.class)
+@Mixin(value = OreVeinRule.class, priority = 500)
 abstract class OreVeinRuleFastMixin {
 	@Shadow @Final private BlockState oreBlock;
 	@Shadow @Final private BlockState rawOreBlock;

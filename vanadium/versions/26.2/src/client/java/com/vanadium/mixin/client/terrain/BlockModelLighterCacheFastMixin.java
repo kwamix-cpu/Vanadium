@@ -20,7 +20,7 @@ import org.spongepowered.asm.mixin.Unique;
  * verification). Uses {@code @Overwrite} so primitive {@code int}/{@code float} returns avoid
  * {@code CallbackInfoReturnable} and {@code Integer}/{@code Float} boxing (~5.8 GB / 60s saved).
  */
-@Mixin(targets = "net.minecraft.client.renderer.block.BlockModelLighter$Cache")
+@Mixin(targets = "net.minecraft.client.renderer.block.BlockModelLighter$Cache", priority = 500)
 abstract class BlockModelLighterCacheFastMixin {
 	@Unique private static final int VANADIUM$SIZE = 4096;
 

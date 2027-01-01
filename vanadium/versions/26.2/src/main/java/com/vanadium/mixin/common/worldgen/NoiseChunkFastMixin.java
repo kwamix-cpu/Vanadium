@@ -30,7 +30,7 @@ import java.util.function.Function;
  * objects or per-call {@code NoiseChunk$$Lambda} closures (~220 MB across worldgen). Falls back
  * transparently to vanilla iteration if companion {@link NoiseInterpolatorAccess} is absent.
  */
-@Mixin(NoiseChunk.class)
+@Mixin(value = NoiseChunk.class, priority = 500)
 abstract class NoiseChunkFastMixin {
 	@Shadow @Final private List<NoiseChunk.NoiseInterpolator> interpolators;
 	@Shadow @Final private Map<DensityFunction, DensityFunction> wrapped;

@@ -21,7 +21,7 @@ import org.spongepowered.asm.mixin.Unique;
  * 6-bit face masks. Uses {@code @Overwrite} on {@code setOpaque} so chunk compile workers allocate
  * zero {@code Operation} / {@code CallbackInfo} objects per opaque block (up to 4,096 per section).
  */
-@Mixin(VisGraph.class)
+@Mixin(value = VisGraph.class, priority = 500)
 abstract class VisGraphFastMixin implements com.vanadium.render.terrain.ReusableVisGraph {
 	@Override
 	public void vanadium$resetGraph() {

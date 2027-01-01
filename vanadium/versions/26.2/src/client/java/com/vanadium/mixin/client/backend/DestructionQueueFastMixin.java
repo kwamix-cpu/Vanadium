@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.Unique;
  * {@link DestructionQueue#rotate()} while preserving re-entrancy when {@code destroyCallback}
  * enqueues new items into the newly active slot.
  */
-@Mixin(DestructionQueue.class)
+@Mixin(value = DestructionQueue.class, priority = 500)
 abstract class DestructionQueueFastMixin<T> {
 	@Shadow @Final private DestructionQueue.Destroyer<T> destroyCallback;
 	@Shadow @Final private ReferenceList<ReferenceArrayList<T>> destructionQueues;

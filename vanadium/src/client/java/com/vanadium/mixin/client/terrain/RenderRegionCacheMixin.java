@@ -13,7 +13,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.chunk.LevelChunk;
 import org.spongepowered.asm.mixin.*;
 
-@Mixin(RenderRegionCache.class)
+@Mixin(value = RenderRegionCache.class, priority = 500)
 abstract class RenderRegionCacheMixin implements RegionSnapshotCache {
 	@Shadow @Final private Long2ObjectMap<SectionCopy> sectionCopyCache;
 	@Unique private IdentityHashMap<LevelChunk, ImmutableMap<BlockPos, BlockEntity>> vanadium$entities;

@@ -17,7 +17,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * Replaces {@code ImmutableList.iterator()} allocation inside {@code SurfaceRules.SequenceRule#tryApply}
  * (measured at ~885 MB / 25s across chunk generation workers in JFR) with a flat array index loop.
  */
-@Mixin(targets = "net.minecraft.world.level.levelgen.SurfaceRules$SequenceRule")
+@Mixin(targets = "net.minecraft.world.level.levelgen.SurfaceRules$SequenceRule", priority = 500)
 abstract class SurfaceRulesSequenceFastMixin {
 	@Shadow @Final private List<SurfaceRules.SurfaceRule> rules;
 	@Unique private SurfaceRules.SurfaceRule[] vanadium$rulesArray;

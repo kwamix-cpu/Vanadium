@@ -9,7 +9,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
 
-@Mixin(BlitRenderState.class)
+@Mixin(value = BlitRenderState.class, priority = 500)
 abstract class BlitRenderStateFastWriteMixin {
 	@Shadow @Final private Matrix3x2fc pose;
 	@Shadow @Final private int x0;

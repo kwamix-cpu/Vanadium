@@ -129,6 +129,7 @@ public class VanadiumCommonMixinPlugin implements IMixinConfigPlugin {
 	private static final AtomicBoolean ERROR_HANDLER_REGISTERED = new AtomicBoolean(false);
 
 	protected static void ensureErrorHandlerRegistered() {
+		com.vanadium.startup.ClashGuard.register();
 		if (ERROR_HANDLER_REGISTERED.compareAndSet(false, true)) {
 			try {
 				Mixins.registerErrorHandlerClass(VanadiumMixinErrorHandler.class.getName());

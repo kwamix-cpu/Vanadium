@@ -38,7 +38,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * memoizes column results across vertical sections within a single {@code LevelExtractor.extract}
  * pass (zero {@code CallbackInfoReturnable} allocation).
  */
-@Mixin(SectionUpdateTracker.class)
+@Mixin(value = SectionUpdateTracker.class, priority = 500)
 abstract class SectionUpdateTrackerFastMixin implements SectionUpdateTrackerFrameCache, SectionDirtyBitSink {
 	@Unique private static final int VANADIUM$COL_CACHE_SIZE = 1024;
 	@Unique private static final int VANADIUM$STAMP_LIMIT = 0x40000000;

@@ -32,7 +32,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * plus per-ring-buffer immutable {@link GpuBufferSlice} caching across {@code writeUniform},
  * {@code writeUniforms}, and {@code vanadium$writeUniforms} (~25 MB / 6s fewer slice allocations).
  */
-@Mixin(DynamicUniformStorage.class)
+@Mixin(value = DynamicUniformStorage.class, priority = 500)
 abstract class CountedUniformStorageMixin implements CountedUniformStorage {
 	@Shadow @Final private static Logger LOGGER;
 	@Shadow @Final private String label;

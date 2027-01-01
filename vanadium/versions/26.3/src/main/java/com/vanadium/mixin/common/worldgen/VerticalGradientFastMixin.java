@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.Shadow;
  * allocations inside 26.3 {@code VerticalGradientCondition$1#compute} by drawing the single
  * gradient float directly via {@link XoroshiroPositionalFastAccess}.
  */
-@Mixin(targets = "net.minecraft.world.level.levelgen.material.condition.VerticalGradientCondition$1")
+@Mixin(targets = "net.minecraft.world.level.levelgen.material.condition.VerticalGradientCondition$1", priority = 500)
 abstract class VerticalGradientFastMixin extends MaterialRuleContext.LazyYCondition {
 	@Shadow @Final int val$trueAtAndBelow;
 	@Shadow @Final int val$falseAtAndAbove;

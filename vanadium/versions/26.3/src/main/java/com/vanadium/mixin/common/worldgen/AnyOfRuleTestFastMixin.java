@@ -16,7 +16,7 @@ import org.spongepowered.asm.mixin.Shadow;
  * eliminating ~45 MB / 8s of {@code ImmutableCollections$ListItr} allocations on worker threads
  * during ore placement.
  */
-@Mixin(AnyOfRuleTest.class)
+@Mixin(value = AnyOfRuleTest.class, priority = 500)
 abstract class AnyOfRuleTestFastMixin {
 	@Shadow @Final private List<RuleTest> rules;
 

@@ -32,7 +32,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * {@link SectionCopy}'s constructor for OpenGL-only versions, eliminating volatile data reads,
  * {@code Strategy.getIndex} dispatch, and empty {@code blockEntities} map lookups during meshing.
  */
-@Mixin(SectionCopy.class)
+@Mixin(value = SectionCopy.class, priority = 500)
 public abstract class SectionCopyFastMixin implements SectionCopyFastAccess {
 	@Shadow @Final private Map<BlockPos, BlockEntity> blockEntities;
 	@Shadow @Final private @Nullable PalettedContainer<BlockState> section;

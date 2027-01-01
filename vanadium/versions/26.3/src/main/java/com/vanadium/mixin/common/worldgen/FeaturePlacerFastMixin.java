@@ -16,7 +16,7 @@ import org.spongepowered.asm.mixin.Shadow;
  * Delegates MC 26.3's {@link FeaturePlacer#place} to {@link FeaturePlacementFast263}, eliminating
  * per-modifier lambdas, leaf iterators, and intermediate {@code BlockPos} allocations.
  */
-@Mixin(FeaturePlacer.class)
+@Mixin(value = FeaturePlacer.class, priority = 500)
 abstract class FeaturePlacerFastMixin {
 	@Shadow @Final private WorldGenLevel level;
 	@Shadow @Final private ChunkGenerator generator;

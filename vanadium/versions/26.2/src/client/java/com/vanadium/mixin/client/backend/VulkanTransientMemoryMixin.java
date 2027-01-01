@@ -38,7 +38,7 @@ import org.spongepowered.asm.mixin.Unique;
  *       {@code CallbackInfo} allocations.</li>
  * </ul>
  */
-@Mixin(VulkanTransientMemory.class)
+@Mixin(value = VulkanTransientMemory.class, priority = 500)
 abstract class VulkanTransientMemoryMixin implements VulkanTransientMemoryFastAccess {
 	@Shadow @Final private VulkanCommandEncoder encoder;
 	@Shadow @Final private boolean useDeviceMemoryForMappedGpuStaging;

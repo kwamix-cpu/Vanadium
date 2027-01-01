@@ -24,7 +24,7 @@ import java.util.Arrays;
  * with a 64-shard lazy copy-on-write {@link ShardedCowLongObjectMap}, paired with an O(1) 1-entry
  * MRU register plus 16-slot direct-mapped section cache.
  */
-@Mixin(DataLayerStorageMap.class)
+@Mixin(value = DataLayerStorageMap.class, priority = 500)
 abstract class LightSectionCacheMixin implements LightMapStorageAccess {
 	@Unique private static final int VANADIUM$MASK = 15;
 

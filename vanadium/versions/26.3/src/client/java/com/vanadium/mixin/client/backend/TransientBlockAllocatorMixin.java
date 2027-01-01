@@ -21,7 +21,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * {@code close()}, and pools retirement tasks + lists instead of cloning two
  * {@code ReferenceArrayList}s per frame.
  */
-@Mixin(TransientBlockAllocator.class)
+@Mixin(value = TransientBlockAllocator.class, priority = 500)
 abstract class TransientBlockAllocatorMixin<T extends TransientBlockAllocator.Allocator.Block> {
 	@Unique private static final long VANADIUM$IDLE_EVICT_NS = 10_000_000_000L;
 

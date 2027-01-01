@@ -26,7 +26,7 @@ import org.spongepowered.asm.mixin.injection.At;
  * {@link DynamicGpuDataTransformFast} to eliminate {@code DynamicGpuData$Transform} record
  * allocations and safely snapshot caller matrices by value.
  */
-@Mixin(DynamicGpuData.class)
+@Mixin(value = DynamicGpuData.class, priority = 500)
 abstract class DynamicGpuDataFastMixin implements DynamicGpuDataFastMarker {
 	@Shadow @Final private static Vector4fc WHITE;
 	@Shadow @Final private static Vector3fc NO_OFFSET;

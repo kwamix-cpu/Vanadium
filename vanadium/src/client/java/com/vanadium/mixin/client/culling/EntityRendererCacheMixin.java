@@ -35,7 +35,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * Uses {@code @Overwrite} to eliminate both {@code CallbackInfoReturnable} (~110 MB) and
  * {@code @WrapMethod} {@code Operation} lambda (~122 MB) allocations. Stands down for BadOptimizations.
  */
-@Mixin(EntityRenderDispatcher.class)
+@Mixin(value = EntityRenderDispatcher.class, priority = 500)
 public abstract class EntityRendererCacheMixin implements EntityExtractPassCache {
     @Shadow private Map<EntityType<?>, EntityRenderer<?, ?>> renderers;
     @Shadow private Map<PlayerModelType, AvatarRenderer<AbstractClientPlayer>> playerRenderers;

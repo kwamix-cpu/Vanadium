@@ -23,7 +23,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * unchanged, eliminating hundreds of per-frame {@code CommandEncoder} allocations in GUI rendering,
  * chunk uploads, and Aurora blur passes.
  */
-@Mixin(GpuDevice.class)
+@Mixin(value = GpuDevice.class, priority = 500)
 abstract class GpuDeviceCommandEncoderCacheMixin {
 	@Shadow @Final private GpuDeviceBackend backend;
 	@Shadow @Final private TracyGpuProfiler profiler;

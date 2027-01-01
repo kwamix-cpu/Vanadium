@@ -27,7 +27,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * {@code singleTextureWithLightmap} continue to inject cleanly and their custom lightmap texture
  * view is automatically respected as part of the cache key.
  */
-@Mixin(TextureSetup.class)
+@Mixin(value = TextureSetup.class, priority = 500)
 abstract class TextureSetupCacheMixin {
 	@Shadow @Final private GpuTextureView texure0;
 	@Shadow @Final private GpuTextureView texure1;

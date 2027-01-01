@@ -18,7 +18,7 @@ import org.spongepowered.asm.mixin.Unique;
  * {@code SurfaceSystem$1} ({@code BlockColumn} used by {@code buildSurface}) and caches
  * {@code getHeightAccessorForGeneration()} once per column object for {@code setBlock}.
  */
-@Mixin(targets = "net.minecraft.world.level.levelgen.SurfaceSystem$1")
+@Mixin(targets = "net.minecraft.world.level.levelgen.SurfaceSystem$1", priority = 500)
 abstract class SurfaceColumnFastMixin {
 	@Shadow @Final ChunkAccess val$protoChunk;
 	@Shadow @Final BlockPos.MutableBlockPos val$columnPos;

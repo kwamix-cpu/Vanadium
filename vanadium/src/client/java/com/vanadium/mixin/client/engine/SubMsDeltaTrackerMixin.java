@@ -26,7 +26,7 @@ import org.spongepowered.asm.mixin.injection.At;
  * instead of the wake time, so 20 Hz tick frames (which wake Stage 1 early but still present on
  * the fixed cadence) do not lag {@code partialTick} and judder camera/entity motion.
  */
-@Mixin(DeltaTracker.Timer.class)
+@Mixin(value = DeltaTracker.Timer.class, priority = 500)
 abstract class SubMsDeltaTrackerMixin implements SubMsDeltaTrackerBridge {
 	@Shadow private float deltaTicks;
 	@Shadow private float deltaTickResidual;

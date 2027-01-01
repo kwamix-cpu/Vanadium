@@ -21,7 +21,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * {@code vmaDestroyBuffer} churn), AND pools retirement tasks + lists so {@code rotate()} allocates
  * zero {@code ReferenceArrayList.clone()} arrays or lambdas per frame (~2.1 MB / 6 s saved).
  */
-@Mixin(TransientBlockAllocator.class)
+@Mixin(value = TransientBlockAllocator.class, priority = 500)
 abstract class TransientBlockAllocatorMixin<T> {
 	@Unique private static final long VANADIUM$IDLE_EVICT_NS = 10_000_000_000L;
 

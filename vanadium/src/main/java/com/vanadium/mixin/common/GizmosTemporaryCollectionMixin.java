@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.Shadow;
  * {@link GizmosTemporaryCollectionPool}, detaching {@link #old} before parking so closed handles
  * never retain stale {@link GizmoCollector} references.
  */
-@Mixin(Gizmos.TemporaryCollection.class)
+@Mixin(value = Gizmos.TemporaryCollection.class, priority = 500)
 abstract class GizmosTemporaryCollectionMixin implements GizmosTemporaryCollectionPool.PooledScope {
 	@Shadow @Final @Mutable private @Nullable GizmoCollector old;
 	@Shadow private boolean closed;

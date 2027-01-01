@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.Overwrite;
  * Avoids allocating {@code new FeaturePlacer} (2 {@code ArrayList}s + {@code IntArrayList}) on
  * every nested {@link PlacedFeature#place} call (trees, flower/grass patches, selector features).
  */
-@Mixin(PlacedFeature.class)
+@Mixin(value = PlacedFeature.class, priority = 500)
 abstract class PlacedFeatureFastMixin {
 	/**
 	 * @author Vanadium

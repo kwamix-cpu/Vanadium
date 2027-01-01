@@ -29,7 +29,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  *       inner {@code allPhases()} iterator and recycles emptied collections back into the pool.</li>
  * </ul>
  */
-@Mixin(SubmitNodeStorage.class)
+@Mixin(value = SubmitNodeStorage.class, priority = 500)
 abstract class SubmitNodeStorageFastMixin {
 	@Unique private static final int VANADIUM$MAX_POOLED_COLLECTIONS = 8;
 

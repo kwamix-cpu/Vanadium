@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.Shadow;
  * reuses shared X and (X,Y) LCG prefixes across corners and replaces 24 {@code Math.floorMod}
  * divisions with bitwise {@code & 1023L}.
  */
-@Mixin(BiomeManager.class)
+@Mixin(value = BiomeManager.class, priority = 500)
 abstract class BiomeManagerFastMixin {
 	@Shadow @Final private BiomeManager.NoiseBiomeSource noiseBiomeSource;
 	@Shadow @Final private long biomeZoomSeed;

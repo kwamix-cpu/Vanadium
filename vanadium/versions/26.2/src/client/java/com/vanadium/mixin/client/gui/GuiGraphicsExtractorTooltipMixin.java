@@ -20,7 +20,7 @@ import org.spongepowered.asm.mixin.Shadow;
  * MC 26.2 6-argument {@code setTooltipForNextFrame} overload: avoids per-frame {@code Stream} and
  * {@code ClientTextTooltip} churn when hovering items inside inventories, chests, and PvP menus.
  */
-@Mixin(GuiGraphicsExtractor.class)
+@Mixin(value = GuiGraphicsExtractor.class, priority = 500)
 abstract class GuiGraphicsExtractorTooltipMixin {
 	@Shadow
 	private void setTooltipForNextFrameInternal(

@@ -35,7 +35,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
  * and {@link RenderPass} never reads {@code colorAttachments} after {@code close()} clears
  * {@code isInRenderPass}.
  */
-@Mixin(CommandEncoder.class)
+@Mixin(value = CommandEncoder.class, priority = 500)
 abstract class CommandEncoderRenderPassFastMixin {
 	@Shadow
 	private boolean isInRenderPass;

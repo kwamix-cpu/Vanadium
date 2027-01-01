@@ -19,7 +19,7 @@ import org.spongepowered.asm.mixin.Shadow;
  * inventory/HUD workloads). Caching on {@code PatchedDataComponentMap} (invalidated on every
  * mutation in {@code ensureMapOwnership}) collapses this to a single byte flag load.
  */
-@Mixin(ItemStack.class)
+@Mixin(value = ItemStack.class, priority = 500)
 abstract class ItemStackDurabilityFastMixin {
 	@Shadow @Final PatchedDataComponentMap components;
 	@Shadow public abstract boolean isEmpty();

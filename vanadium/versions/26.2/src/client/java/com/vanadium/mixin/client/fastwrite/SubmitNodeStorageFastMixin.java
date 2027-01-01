@@ -18,7 +18,7 @@ import org.spongepowered.asm.mixin.Unique;
  * per-frame {@link SubmitNodeCollection} + 16-phase rebuild allocations in MC 26.2's
  * {@link SubmitNodeStorage} (matching the 26.3 versioned mixin).
  */
-@Mixin(SubmitNodeStorage.class)
+@Mixin(value = SubmitNodeStorage.class, priority = 500)
 abstract class SubmitNodeStorageFastMixin {
 	@Unique private static final int VANADIUM$MAX_POOLED_COLLECTIONS = 8;
 

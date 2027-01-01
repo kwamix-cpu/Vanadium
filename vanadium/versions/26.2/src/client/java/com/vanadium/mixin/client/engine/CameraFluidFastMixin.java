@@ -24,7 +24,7 @@ import org.spongepowered.asm.mixin.Unique;
  * and 5x {@link BlockPos#containing} allocations with primitive near-plane corner math, one
  * reusable {@link BlockPos.MutableBlockPos}, and same-block air deduplication.
  */
-@Mixin(Camera.class)
+@Mixin(value = Camera.class, priority = 500)
 public abstract class CameraFluidFastMixin {
 	@Shadow private boolean initialized;
 	@Shadow private Level level;

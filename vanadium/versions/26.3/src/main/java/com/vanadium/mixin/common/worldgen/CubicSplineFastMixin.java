@@ -16,7 +16,7 @@ import java.util.function.Function;
  * Eliminates Java {@code Stream} / {@code ReferencePipeline} / {@code Spliterator} allocations
  * inside {@link CubicSpline.Multipoint#mapCoordinates} on MC 26.3+.
  */
-@Mixin(CubicSpline.Multipoint.class)
+@Mixin(value = CubicSpline.Multipoint.class, priority = 500)
 abstract class CubicSplineFastMixin<I extends BoundedFloatFunction<?>> {
 	@Shadow @Final private I coordinate;
 	@Shadow @Final private float[] locations;

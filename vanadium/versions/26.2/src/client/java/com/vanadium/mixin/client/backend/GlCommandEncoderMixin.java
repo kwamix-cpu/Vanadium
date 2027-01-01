@@ -66,7 +66,7 @@ import static org.lwjgl.opengl.GL32C.GL_TIMEOUT_EXPIRED;
 import static org.lwjgl.opengl.GL32C.GL_WAIT_FAILED;
 import static org.lwjgl.opengl.GL40C.GL_DRAW_INDIRECT_BUFFER;
 
-@Mixin(targets = "com.mojang.blaze3d.opengl.GlCommandEncoder")
+@Mixin(targets = "com.mojang.blaze3d.opengl.GlCommandEncoder", priority = 500)
 abstract class GlCommandEncoderMixin implements GlEncoderBridge, GlRenderPassBridge.EncoderPool {
 	@Shadow @Final private long[] fences;
 	@Shadow @Final private GlTransientMemory transientMemory;

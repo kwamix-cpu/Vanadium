@@ -27,7 +27,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * no foreign mixin or transform mod hooks {@link ModelPart}.
  * Stands down for Entity Model Features, Entity Texture Features, and OptiFabric.
  */
-@Mixin(ModelPart.class)
+@Mixin(value = ModelPart.class, priority = 500)
 abstract class ModelPartFastChildrenMixin {
     @Unique private static final ModelPart[] VANADIUM_NO_CHILDREN = new ModelPart[0];
     @Unique private static volatile int vanadium$cubeFastWriteActive = -1;

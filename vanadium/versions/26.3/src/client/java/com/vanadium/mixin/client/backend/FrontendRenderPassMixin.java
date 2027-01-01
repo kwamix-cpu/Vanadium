@@ -55,7 +55,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  *       messages verified against the 26.3 bytecode.</li>
  * </ul>
  */
-@Mixin(FrontendRenderPass.class)
+@Mixin(value = FrontendRenderPass.class, priority = 500)
 abstract class FrontendRenderPassMixin {
 	@Shadow @Final private GpuDeviceBackend device;
 	@Shadow @Final private RenderPassBackend backend;

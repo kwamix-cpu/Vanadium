@@ -45,7 +45,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * Render-pass bind cache and pre-compiled off-heap descriptor pusher for 26.3's
  * slot-indexed {@link VulkanRenderPass}.
  */
-@Mixin(VulkanRenderPass.class)
+@Mixin(value = VulkanRenderPass.class, priority = 500)
 abstract class VulkanRenderPassMixin implements VulkanRenderPassBridge {
 	@Shadow protected VulkanRenderPipeline pipeline;
 	@Shadow @Final private VulkanDevice device;

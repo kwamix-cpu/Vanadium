@@ -29,7 +29,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
  * (always empty) list; lists dropped by {@code PreparedFrame.close()} come back through
  * {@link PreparedFrameListRecycleMixin}.
  */
-@Mixin(targets = "net.minecraft.client.renderer.feature.FeatureRenderDispatcher$PhaseSubmitGrouper")
+@Mixin(targets = "net.minecraft.client.renderer.feature.FeatureRenderDispatcher$PhaseSubmitGrouper", priority = 500)
 abstract class PhaseSubmitGrouperPoolMixin {
 	@Shadow @Final private List<SubmitNode> allSubmits;
 

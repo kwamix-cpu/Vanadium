@@ -543,16 +543,16 @@ public final class FrameBudgetPacer {
 			return true;
 		}
 		if (pastHardDeadline()) {
-			// On FPS-capped frames whose deadline has already elapsed, allow at most 1 item so streaming
-			// never starves without letting priorityFloor > 1 pile extra latency onto a late frame.
-			if (frameStreamingItemsDone == 0) {
+			// On FPS-capped frames whose deadline has already elapsed, allow at most 1 item (more only on slow
+			// frames) so streaming never starves without letting priorityFloor > 1 pile extra latency onto a late frame.
+			if (frameStreamingItemsDone < slowFrameItems()) {
 				return true;
 			}
 			throttledUploadCount++;
 			frameStreamingThrottled++;
 			return false;
 		}
-		int minItems = Math.max(1, priorityFloor);
+		int minItems = Math.max(slowFrameItems(), priorityFloor);
 		if (frameStreamingItemsDone < minItems) {
 			return true;
 		}
@@ -633,14 +633,19 @@ public final class FrameBudgetPacer {
 			return false;
 		}
 		if (pastHardDeadline()) {
-			return frameStreamingItemsDone >= 1;
+			return frameStreamingItemsDone >= slowFrameItems();
 		}
-		int minItems = Math.max(1, maxPriorityFloor);
+		int minItems = Math.max(slowFrameItems(), maxPriorityFloor);
 		if (frameStreamingItemsDone < minItems) {
 			return false;
 		}
 		long cap = reserveGpuUploadSlice ? (frameStreamingBudgetNs * 3L) / 4L : frameStreamingBudgetNs;
 		return frameStreamingSpentNs >= cap;
+	}
+
+	/** At a low FPS one item per frame would leave holes in the world for many seconds. */
+	private int slowFrameItems() {
+		return com.vanadium.core.terrain.StagingUploadBudget.slowFrameFloor(meanFrameMs());
 	}
 
 	/** Records one throttled non-player snapshot skipped via the latched fast path. */

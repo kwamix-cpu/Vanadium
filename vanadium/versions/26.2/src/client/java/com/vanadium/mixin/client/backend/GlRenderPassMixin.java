@@ -43,7 +43,7 @@ import org.spongepowered.asm.mixin.injection.ModifyConstant;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(targets = "com.mojang.blaze3d.opengl.GlRenderPass")
+@Mixin(targets = "com.mojang.blaze3d.opengl.GlRenderPass", priority = 500)
 abstract class GlRenderPassMixin implements DispatchSettings.GlUniformState, GlStateCache.RenderPassState, GlRenderPassPool.Releasable, GlRenderPassBridge {
 	@Shadow @Final public static boolean VALIDATION;
 	@Shadow @Final private GlCommandEncoder encoder;

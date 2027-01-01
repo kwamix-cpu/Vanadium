@@ -20,7 +20,7 @@ import org.spongepowered.asm.mixin.Shadow;
  * inside {@link EntityRenderer#shouldRender} by testing inflated primitive coordinates directly
  * against {@link FrustumFastCube}. Stands down for Sodium, EntityCulling, and BadOptimizations.
  */
-@Mixin(EntityRenderer.class)
+@Mixin(value = EntityRenderer.class, priority = 500)
 abstract class EntityRendererFrustumFastMixin<T extends Entity> {
 	@Shadow @Final protected EntityRenderDispatcher entityRenderDispatcher;
 

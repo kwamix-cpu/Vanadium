@@ -17,7 +17,7 @@ import org.spongepowered.asm.mixin.Shadow;
  * Eliminates duplicate {@code BlockPos.getX/Y/Z} reads and delegates directly to
  * {@link SectionCopyFastAccess} with primitive coordinates during chunk meshing &amp; AO lighting.
  */
-@Mixin(RenderSectionRegion.class)
+@Mixin(value = RenderSectionRegion.class, priority = 500)
 public abstract class RenderSectionRegionFastMixin implements com.vanadium.render.terrain.SectionRegionAccess {
 	@Override
 	public SectionCopyFastAccess vanadium$copyAt(int x, int y, int z) {

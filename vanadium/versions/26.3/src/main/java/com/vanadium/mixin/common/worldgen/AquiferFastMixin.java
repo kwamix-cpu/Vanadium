@@ -22,7 +22,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * lambdas in {@code NoiseBasedAquifer.surfaceLevel(int, int)}. {@code NoiseBasedAquifer}
  * instances are per-chunk and single-threaded.
  */
-@Mixin(targets = "net.minecraft.world.level.levelgen.Aquifer$NoiseBasedAquifer")
+@Mixin(targets = "net.minecraft.world.level.levelgen.Aquifer$NoiseBasedAquifer", priority = 500)
 abstract class AquiferFastMixin {
 	@Shadow @Final private DensitySampler.Bound surfaceLevel;
 	@Shadow @Final private Long2IntMap surfaceLevelCache;

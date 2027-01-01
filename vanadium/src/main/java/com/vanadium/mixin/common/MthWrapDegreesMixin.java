@@ -6,7 +6,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 
 /** Every mob turns its head and body through this several times a frame. See {@link Degrees#wrap}. */
-@Mixin(Mth.class)
+@Mixin(value = Mth.class, priority = 500)
 abstract class MthWrapDegreesMixin {
 	/**
 	 * @author Vanadium

@@ -35,7 +35,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  *       retained GUI frames and rotating multi-buffered GPU vertex/index pools.</li>
  * </ul>
  */
-@Mixin(targets = "net.minecraft.client.renderer.StagedVertexBuffer$Draw")
+@Mixin(targets = "net.minecraft.client.renderer.StagedVertexBuffer$Draw", priority = 500)
 abstract class StagedVertexBufferDrawMixin implements StagedDrawSlicePool.ReleasableDraw, StagedDrawExecuteInfoCache, StagedDrawDirectAppend {
 	@Shadow @Final @Mutable private List<ByteBufferBuilder.Result> vertexBufferSlices;
 	@Shadow @Final @Mutable private VertexSorting quadSorting;

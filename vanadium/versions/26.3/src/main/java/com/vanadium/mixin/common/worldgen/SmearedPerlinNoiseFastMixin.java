@@ -17,7 +17,7 @@ import org.spongepowered.asm.mixin.Unique;
  * {@code GradientNoise.Gradient} record dereferences in 26.3 {@link SmearedPerlinNoise#addToVolume}
  * with flat L1-resident primitive tables. Bit-exact float parity with vanilla 26.3.
  */
-@Mixin(SmearedPerlinNoise.class)
+@Mixin(value = SmearedPerlinNoise.class, priority = 500)
 abstract class SmearedPerlinNoiseFastMixin extends PerlinNoise {
 	@Unique
 	private static final ThreadLocal<VolumeScratch> VANADIUM$SCRATCH = ThreadLocal.withInitial(VolumeScratch::new);

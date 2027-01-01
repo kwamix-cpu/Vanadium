@@ -18,7 +18,7 @@ import org.spongepowered.asm.mixin.Overwrite;
  * {@code MarsagliaPolarGaussian} allocations inside {@link OreVeinifier#create} by evaluating the
  * 1–3 Xoroshiro128++ float draws directly in primitive stack registers.
  */
-@Mixin(OreVeinifier.class)
+@Mixin(value = OreVeinifier.class, priority = 500)
 abstract class OreVeinifierFastMixin {
 	/**
 	 * @author Vanadium

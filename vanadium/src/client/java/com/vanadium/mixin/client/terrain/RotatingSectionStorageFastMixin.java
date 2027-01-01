@@ -26,7 +26,7 @@ import java.util.function.Consumer;
  *       updates on chunk-border crossings, O(1) on Y-only movement).</li>
  * </ul>
  */
-@Mixin(RotatingSectionStorage.class)
+@Mixin(value = RotatingSectionStorage.class, priority = 500)
 abstract class RotatingSectionStorageFastMixin<T extends RotatingSectionStorage.Value> implements RotatingSectionStorageFastAccess {
 	@Shadow @Final private int radius;
 	@Shadow @Final private int minY;

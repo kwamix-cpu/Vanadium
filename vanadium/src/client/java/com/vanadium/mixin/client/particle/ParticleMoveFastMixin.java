@@ -25,7 +25,7 @@ import org.spongepowered.asm.mixin.Unique;
  * while keeping {@code getBoundingBox()} and {@code setBoundingBox(AABB)} bit-exact for vanilla
  * and third-party mods.
  */
-@Mixin(Particle.class)
+@Mixin(value = Particle.class, priority = 500)
 abstract class ParticleMoveFastMixin implements ParticleMoveAccess {
 	@Shadow @Final private static double MAXIMUM_COLLISION_VELOCITY_SQUARED;
 	@Shadow @Final protected ClientLevel level;

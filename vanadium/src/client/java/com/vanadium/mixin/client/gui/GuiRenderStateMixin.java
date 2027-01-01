@@ -36,7 +36,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * {@code itemModelIdentities} with an open-addressing set to drop {@code HashSet}'s per-add
  * {@code HashMap$Node} churn.
  */
-@Mixin(GuiRenderState.class)
+@Mixin(value = GuiRenderState.class, priority = 500)
 abstract class GuiRenderStateMixin implements GuiRenderStateAccess {
 	@Shadow private GuiRenderState.Node current;
 	@Unique private static final boolean VANADIUM$POOL_SAFE = GuiNodePool.safeLayout(GuiRenderState.Node.class);

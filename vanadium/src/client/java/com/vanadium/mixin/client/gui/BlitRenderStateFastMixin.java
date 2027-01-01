@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.Overwrite;
  * Computes {@link BlitRenderState} bounds directly in primitives and reuses cached immutable
  * {@link ScreenRectangle} instances to eliminate per-blit rectangle/position allocations.
  */
-@Mixin(BlitRenderState.class)
+@Mixin(value = BlitRenderState.class, priority = 500)
 abstract class BlitRenderStateFastMixin {
 	/**
 	 * @author Vanadium

@@ -26,7 +26,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * creates an {@code AttributeInstance} via {@link AttributeMap#getInstance(Holder)}, the cached
  * instance pointer takes over so live base/modifier changes are always reflected immediately.
  */
-@Mixin(AttributeMap.class)
+@Mixin(value = AttributeMap.class, priority = 500)
 abstract class AttributeMapFastMixin {
 	@Shadow @Final private Map<Holder<Attribute>, AttributeInstance> attributes;
 	@Shadow @Final private AttributeSupplier supplier;

@@ -19,7 +19,7 @@ import org.spongepowered.asm.mixin.Unique;
  * {@code ProtoChunk.getBlockState} height/section-index/array lookups while preserving exact
  * {@code VOID_AIR} bounds, live {@code hasOnlyAir()} checks, and {@code columnPos} mutation.
  */
-@Mixin(targets = "net.minecraft.world.level.levelgen.material.MaterialSystem$1")
+@Mixin(targets = "net.minecraft.world.level.levelgen.material.MaterialSystem$1", priority = 500)
 abstract class MaterialColumnFastMixin {
 	@Shadow @Final ChunkAccess val$protoChunk;
 	@Shadow @Final BlockPos.MutableBlockPos val$columnPos;

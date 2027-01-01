@@ -36,7 +36,7 @@ import org.spongepowered.asm.mixin.Unique;
  * {@code MappedView} closes; overlapping or nested maps of a busy slot fall back to fresh
  * allocations, and every reused view is reset to position 0, full limit and the mapping's order.
  */
-@Mixin(GlBuffer.Direct.class)
+@Mixin(value = GlBuffer.Direct.class, priority = 500)
 abstract class GlDirectBufferFlushMixin extends GlBuffer implements com.vanadium.render.backend.GlWriteLease {
 	@Unique private static final int VANADIUM$GL_MAP_FLUSH_EXPLICIT_BIT = 16;
 	@Unique private static final int VANADIUM$MAX_CACHED_VIEWS = 2048;

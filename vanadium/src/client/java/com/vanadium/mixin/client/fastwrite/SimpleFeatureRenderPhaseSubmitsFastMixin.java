@@ -19,7 +19,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
  * by tracking a dirty flag and a parallel key/list index alongside {@code batches}.
  * Shared across MC 26.2 and MC 26.3.
  */
-@Mixin(targets = "net.minecraft.client.renderer.feature.phase.SimpleFeatureRenderPhase$FeatureSubmits")
+@Mixin(targets = "net.minecraft.client.renderer.feature.phase.SimpleFeatureRenderPhase$FeatureSubmits", priority = 500)
 abstract class SimpleFeatureRenderPhaseSubmitsFastMixin {
 	@Shadow @Final private List<SubmitNode> unbatched;
 	@Shadow @Final private Map<Object, List<SubmitNode>> batches;

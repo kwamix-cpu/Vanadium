@@ -28,7 +28,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * instead of a hash map, eliminating per-take {@code System.identityHashCode} and {@code shiftKeys}
  * overhead on every frame.
  */
-@Mixin(targets = "net.minecraft.client.renderer.StagedVertexBuffer$GpuBufferPool")
+@Mixin(targets = "net.minecraft.client.renderer.StagedVertexBuffer$GpuBufferPool", priority = 500)
 abstract class StagedVertexBufferPoolMixin {
 	@Unique private static final int VANADIUM$MAX_IDLE_BUFFERS = 4;
 	@Unique private static final long VANADIUM$MAX_IDLE_BYTES = 16L * 1024L * 1024L;

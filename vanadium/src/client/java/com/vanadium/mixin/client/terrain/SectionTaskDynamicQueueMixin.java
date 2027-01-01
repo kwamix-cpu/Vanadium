@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Unique;
 
-@Mixin(SectionTaskDynamicQueue.class)
+@Mixin(value = SectionTaskDynamicQueue.class, priority = 500)
 abstract class SectionTaskDynamicQueueMixin {
 	@Unique private final SectionTaskQueue<SectionTask> vanadium$queue = new SectionTaskQueue<>(new SectionTask[32]);
 	@Unique private final UploadPriority vanadium$priority = new UploadPriority();

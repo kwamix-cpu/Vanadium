@@ -8,6 +8,16 @@ class StagingUploadBudgetTest {
 	private static final int CAPACITY = 98 * 1024 * 1024;
 
 	@Test
+	void slowFramesUploadEnoughToFillTheWorldIn() {
+		assertEquals(1, StagingUploadBudget.slowFrameFloor(0));
+		assertEquals(1, StagingUploadBudget.slowFrameFloor(1000.0 / 300));
+		for (int fps : new int[]{8, 15, 30, 60, 144}) {
+			assertTrue(StagingUploadBudget.slowFrameFloor(1000.0 / fps) * fps >= 240, fps + " FPS");
+		}
+		assertEquals(32, StagingUploadBudget.slowFrameFloor(1000));
+	}
+
+	@Test
 	void pressureStaysBoundedUntilAnActualFailedAppend() {
 		for (boolean capped : new boolean[]{true, false}) {
 			for (int base : new int[]{1, 3, 6, 12, 24}) {

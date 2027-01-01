@@ -47,7 +47,7 @@ import static org.lwjgl.opengl.GL40C.GL_DRAW_INDIRECT_BUFFER;
  * 26.3 OpenGL command-encoder state cache, shared per-submit fences,
  * fence-poll coalescing, and per-encoder default {@code ScissorState} reuse.
  */
-@Mixin(targets = "com.mojang.renderpearl.backend.opengl.GlCommandEncoder")
+@Mixin(targets = "com.mojang.renderpearl.backend.opengl.GlCommandEncoder", priority = 500)
 abstract class GlCommandEncoderMixin implements GlEncoderBridge {
 	@Shadow @Final private long[] fences;
 	@Shadow @Final private GlTransientMemory transientMemory;

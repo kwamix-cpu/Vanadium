@@ -26,7 +26,7 @@ import java.util.function.Function;
  * MC 26.3 {@link OreFeature#doPlace}. Preserves exact vanilla RNG draws, floating-point math,
  * virtual {@link AbstractOreFeature#canPlaceOre} dispatch, and {@link BulkSectionAccess} teardown.
  */
-@Mixin(OreFeature.class)
+@Mixin(value = OreFeature.class, priority = 500)
 public abstract class OreFeatureFastMixin extends AbstractOreFeature {
 	protected OreFeatureFastMixin(List<BlockReplacement> targetStates, int size, float discardChanceOnAirExposure) {
 		super(targetStates, size, discardChanceOnAirExposure);

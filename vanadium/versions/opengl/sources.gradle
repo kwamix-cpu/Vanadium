@@ -4,7 +4,7 @@ def base = file('versions/opengl/src')
 def overlay = file("versions/${project.overlayVersion}/src")
 def remapped = plugins.hasPlugin('net.fabricmc.fabric-loom-remap')
 def shared = [
-	main: ['VanadiumCommon', 'mixin/*', 'engine/*', 'engine/text/*', 'engine/worldgen/BlenderDensityAccumulator',
+	main: ['VanadiumCommon', 'mixin/*', 'startup/ClashGuard', 'engine/*', 'engine/text/*', 'engine/worldgen/BlenderDensityAccumulator',
 		'engine/worldgen/BlendingDataFastAccess', 'engine/worldgen/XoroshiroPositionalFastAccess',
 		'engine/chunk/SkyLightColumn', 'engine/chunk/PalettedContainerDataCowAccess',
 		'engine/chunk/SectionPaletteWriter', 'engine/chunk/ScheduledTickWriter',

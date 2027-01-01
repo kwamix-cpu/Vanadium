@@ -17,7 +17,7 @@ import org.spongepowered.asm.mixin.Shadow;
  * {@code InsideBlockEffectApplier$StepBasedCollector.flushStep()} (~2.6–4.2 MB / 6 s on the
  * server thread) by guarding empties and appending non-empty lists with indexed loops.
  */
-@Mixin(InsideBlockEffectApplier.StepBasedCollector.class)
+@Mixin(value = InsideBlockEffectApplier.StepBasedCollector.class, priority = 500)
 abstract class InsideBlockEffectCollectorFastMixin {
 	@Shadow @Final private static InsideBlockEffectType[] APPLY_ORDER;
 	@Shadow @Final private Map<InsideBlockEffectType, List<Consumer<Entity>>> beforeEffectsInStep;
