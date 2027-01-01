@@ -41,7 +41,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  *       {@code Std140Builder} allocations.</li>
  * </ul>
  */
-@Mixin(DynamicGpuDataStorageMapped.class)
+@Mixin(value = DynamicGpuDataStorageMapped.class, priority = 500)
 abstract class DynamicGpuDataStorageMappedFastMixin<T extends DynamicGpuDataStorage.DynamicGpuData>
 		implements DynamicGpuDataTransformFast {
 	// MappableRingBufferDepthMixin expands the uniform ring to SubmitDepth.MAX + 1 buffers.

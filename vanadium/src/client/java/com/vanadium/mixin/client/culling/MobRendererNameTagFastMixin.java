@@ -19,7 +19,7 @@ import org.spongepowered.asm.mixin.Overwrite;
  * right-hand side of vanilla's {@code &&} is false produces bit-identical results while skipping
  * team/invisibility checks for all unnamed mobs.
  */
-@Mixin(MobRenderer.class)
+@Mixin(value = MobRenderer.class, priority = 500)
 abstract class MobRendererNameTagFastMixin<T extends Mob, S extends LivingEntityRenderState, M extends EntityModel<? super S>>
 		extends LivingEntityRenderer<T, S, M> {
 	protected MobRendererNameTagFastMixin(EntityRendererProvider.Context context, M model, float shadowRadius) {

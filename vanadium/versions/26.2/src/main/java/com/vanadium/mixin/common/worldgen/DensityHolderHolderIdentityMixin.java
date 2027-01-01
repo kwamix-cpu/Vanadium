@@ -8,7 +8,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
 
-@Mixin(DensityFunctions.HolderHolder.class)
+@Mixin(value = DensityFunctions.HolderHolder.class, priority = 500)
 public abstract class DensityHolderHolderIdentityMixin {
 	@Shadow @Final private Holder<DensityFunction> function;
 

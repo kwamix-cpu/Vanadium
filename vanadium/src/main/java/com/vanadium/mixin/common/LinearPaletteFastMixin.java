@@ -20,7 +20,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * Stores only an {@code int} slot index (never an Object reference) to avoid G1 SATB/card-table
  * write barriers on alternating block writes during concurrent GC marking.
  */
-@Mixin(LinearPalette.class)
+@Mixin(value = LinearPalette.class, priority = 500)
 abstract class LinearPaletteFastMixin<T> {
 	@Shadow @Final private T[] values;
 	@Shadow @Final private int bits;

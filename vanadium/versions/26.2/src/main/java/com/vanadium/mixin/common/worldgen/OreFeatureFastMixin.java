@@ -25,7 +25,7 @@ import java.util.function.Function;
  * MC 26.2 {@link OreFeature#doPlace}. Preserves exact vanilla RNG draws, floating-point math,
  * {@link OreFeature#canPlaceOre} dispatch, and {@link BulkSectionAccess} teardown.
  */
-@Mixin(OreFeature.class)
+@Mixin(value = OreFeature.class, priority = 500)
 public abstract class OreFeatureFastMixin {
 	/**
 	 * @author Vanadium

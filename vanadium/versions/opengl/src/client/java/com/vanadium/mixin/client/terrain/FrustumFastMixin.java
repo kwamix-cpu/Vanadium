@@ -24,7 +24,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * for OpenGL-only MC 26.1.2 (matches shared {@code FrustumFastMixin} while supporting
  * {@code CameraCullFrustumReuseMixin}).
  */
-@Mixin(Frustum.class)
+@Mixin(value = Frustum.class, priority = 500)
 abstract class FrustumFastMixin implements FrustumFastCube {
 	@Shadow @Final private FrustumIntersection intersection;
 	@Shadow @Final private Matrix4f matrix;

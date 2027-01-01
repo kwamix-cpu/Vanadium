@@ -5,7 +5,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 
 /** One count-leading-zeros instruction instead of eleven steps and a table. Same result for every int. */
-@Mixin(Mth.class)
+@Mixin(value = Mth.class, priority = 500)
 abstract class MthCeilLog2Mixin {
 	/**
 	 * @author Vanadium

@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.Shadow;
  * call and replaces 2D {@code SimplexNoise.GRADIENT[hash & 15]} array lookups and int-to-double
  * multiplies with {@link FastNoiseMath#gradDot}.
  */
-@Mixin(ImprovedNoise.class)
+@Mixin(value = ImprovedNoise.class, priority = 500)
 abstract class ImprovedNoiseFastMixin {
 	@Shadow @Final private byte[] p;
 	@Shadow @Final public double xo;

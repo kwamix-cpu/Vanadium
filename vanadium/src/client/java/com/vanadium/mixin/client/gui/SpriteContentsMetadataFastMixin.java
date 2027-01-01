@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.Shadow;
  * {@code SpriteContents.getAdditionalMetadata}, which is invoked on every
  * {@code GuiGraphicsExtractor.blitSprite()} -> {@code getSpriteScaling()} lookup.
  */
-@Mixin(SpriteContents.class)
+@Mixin(value = SpriteContents.class, priority = 500)
 abstract class SpriteContentsMetadataFastMixin {
 	@Shadow @Final private List<MetadataSectionType.WithValue<?>> additionalMetadata;
 

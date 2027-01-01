@@ -44,7 +44,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(VulkanRenderPass.class)
+@Mixin(value = VulkanRenderPass.class, priority = 500)
 abstract class VulkanRenderPassMixin implements VulkanRenderPassBridge {
 	@Shadow protected VulkanRenderPipeline pipeline;
 	@Shadow @Final private VulkanDevice device;

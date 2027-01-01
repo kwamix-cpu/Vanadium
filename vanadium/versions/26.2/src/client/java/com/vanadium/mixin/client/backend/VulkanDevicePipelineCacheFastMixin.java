@@ -23,7 +23,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * {@code Operation} closure allocations on every hot-path {@code VulkanDevice.getOrCompilePipeline}
  * cache hit (~33 MiB/20s on live PvP servers).
  */
-@Mixin(VulkanDevice.class)
+@Mixin(value = VulkanDevice.class, priority = 500)
 abstract class VulkanDevicePipelineCacheFastMixin {
 	@Shadow @Final private Map<RenderPipeline, VulkanRenderPipeline> pipelineCache;
 	@Shadow @Final private ShaderSource defaultShaderSource;

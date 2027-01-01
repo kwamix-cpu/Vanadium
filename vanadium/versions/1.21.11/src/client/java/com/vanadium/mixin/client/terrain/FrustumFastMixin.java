@@ -22,7 +22,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * for Minecraft 1.21.11 (which uses {@code calculateFrustum(Matrix4f, Matrix4f)} and copy
  * constructor {@code <init>(Frustum)} rather than {@code set(Frustum)}).
  */
-@Mixin(Frustum.class)
+@Mixin(value = Frustum.class, priority = 500)
 abstract class FrustumFastMixin implements FrustumFastCube {
 	@Shadow @Final private FrustumIntersection intersection;
 	@Shadow @Final private Matrix4f matrix;

@@ -21,7 +21,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * overhead on hot per-entity {@link Attributes#SCALE} queries during rendering and ticking on
  * OpenGL-only releases (26.1.2 and 1.21.11).
  */
-@Mixin(AttributeMap.class)
+@Mixin(value = AttributeMap.class, priority = 500)
 abstract class AttributeMapFastMixin {
 	@Shadow @Final private Map<Holder<Attribute>, AttributeInstance> attributes;
 	@Shadow @Final private AttributeSupplier supplier;

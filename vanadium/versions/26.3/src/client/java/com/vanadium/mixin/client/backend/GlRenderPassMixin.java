@@ -23,7 +23,7 @@ import org.spongepowered.asm.mixin.Shadow;
  * slot-indexed uniforms/samplers, index buffers, and scissor rectangles dirty when values are
  * unchanged, using {@code @Overwrite} to eliminate per-call {@code CallbackInfo} allocations.
  */
-@Mixin(targets = "com.mojang.renderpearl.backend.opengl.GlRenderPass")
+@Mixin(targets = "com.mojang.renderpearl.backend.opengl.GlRenderPass", priority = 500)
 abstract class GlRenderPassMixin implements GlPassReuse {
 	@Shadow protected GlRenderPipeline pipeline;
 	@Shadow protected boolean vertexBufferDirty;

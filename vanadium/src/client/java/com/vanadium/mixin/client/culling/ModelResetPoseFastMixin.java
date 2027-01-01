@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.Shadow;
  * Eliminates the per-call {@code ImmutableCollections$ListItr} allocation in
  * {@link Model#resetPose()}, which runs on every rendered entity/armor model each frame.
  */
-@Mixin(Model.class)
+@Mixin(value = Model.class, priority = 500)
 abstract class ModelResetPoseFastMixin {
 	@Shadow @Final private List<ModelPart> allParts;
 

@@ -16,7 +16,7 @@ import org.spongepowered.asm.mixin.Shadow;
  * {@code entityCutoutZOffset} (~45+ MB / 45s in crowded worlds and multiplayer lobbies). Cache
  * misses delegate directly to vanilla's memoized {@code BiFunction}. Stands down for Iris/Oculus.
  */
-@Mixin(RenderTypes.class)
+@Mixin(value = RenderTypes.class, priority = 500)
 abstract class RenderTypesEntityCacheMixin {
     @Shadow @Final private static BiFunction<Identifier, Boolean, RenderType> ENTITY_CUTOUT;
     @Shadow @Final private static BiFunction<Identifier, Boolean, RenderType> ENTITY_TRANSLUCENT;

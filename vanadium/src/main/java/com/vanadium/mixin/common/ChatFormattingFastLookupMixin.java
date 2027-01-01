@@ -9,7 +9,7 @@ import org.spongepowered.asm.mixin.Overwrite;
  * Replaces {@link ChatFormatting#getByCode(char)}'s per-call {@code values()} array clone with an
  * O(1) static ASCII table lookup.
  */
-@Mixin(ChatFormatting.class)
+@Mixin(value = ChatFormatting.class, priority = 500)
 abstract class ChatFormattingFastLookupMixin {
 	/**
 	 * @author Vanadium

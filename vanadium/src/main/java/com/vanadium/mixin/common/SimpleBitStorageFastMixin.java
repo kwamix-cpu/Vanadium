@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * {@code Integer.toUnsignedLong} conversions on every block/biome read and write in
  * {@link SimpleBitStorage}. Preserves exact exception semantics for out-of-range inputs.
  */
-@Mixin(SimpleBitStorage.class)
+@Mixin(value = SimpleBitStorage.class, priority = 500)
 abstract class SimpleBitStorageFastMixin {
 	@Shadow @Final private long[] data;
 	@Shadow @Final private int bits;

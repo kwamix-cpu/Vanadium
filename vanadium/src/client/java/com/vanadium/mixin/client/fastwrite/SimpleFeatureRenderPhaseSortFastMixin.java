@@ -23,7 +23,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * feature types are registered), and avoids allocating a {@code HashMap$Values} view / iterator
  * inside {@code sortFeatureInto} when a feature type has no batched submits.
  */
-@Mixin(SimpleFeatureRenderPhase.class)
+@Mixin(value = SimpleFeatureRenderPhase.class, priority = 500)
 abstract class SimpleFeatureRenderPhaseSortFastMixin {
 	@Shadow private SimpleFeatureRenderPhase.FeatureSubmits<?>[] submitsByFeature;
 

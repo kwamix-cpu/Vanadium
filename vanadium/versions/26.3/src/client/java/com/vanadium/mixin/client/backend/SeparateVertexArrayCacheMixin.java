@@ -22,7 +22,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * bitmask. Eliminates looping all 16 slots and skips redundant {@code glBindVertexBuffer} driver
  * calls when a VAO already has the exact same live buffer and offset bound.
  */
-@Mixin(targets = "com.mojang.renderpearl.backend.opengl.VertexArray$Separate")
+@Mixin(targets = "com.mojang.renderpearl.backend.opengl.VertexArray$Separate", priority = 500)
 abstract class SeparateVertexArrayCacheMixin {
 	@Shadow @Final private boolean needsMesaWorkaround;
 	@Shadow @Final private int[] strides;

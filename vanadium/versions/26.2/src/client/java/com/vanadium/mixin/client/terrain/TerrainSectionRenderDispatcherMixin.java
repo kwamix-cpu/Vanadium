@@ -225,6 +225,10 @@ public abstract class TerrainSectionRenderDispatcherMixin implements SectionDisp
 		if (budget.sharingOptionalWork() && VanadiumPacerRuntime.frameHadGameTick()) {
 			remainingBudget = Math.min(remainingBudget, remNs > 100_000L ? 2 : 1);
 		}
+		double frameMs = budget.meanFrameMs();
+		remainingBudget = Math.max(remainingBudget, StagingUploadBudget.slowFrameFloor(frameMs));
+		// Without time to spare, a pass may still take a small part of a long frame.
+		long passEndNs = System.nanoTime() + (long) (Math.min(frameMs, 120) * 50_000);
 		long stagingOffset;
 		long stagingCap;
 		if (this.stagingBuffer instanceof SlabStagingBuffer slabs) {
@@ -330,7 +334,8 @@ public abstract class TerrainSectionRenderDispatcherMixin implements SectionDisp
 				if (!chosen && !expiredHeaps && !vCtrl.vanadium$hasSkippedStaged() && !iCtrl.vanadium$hasSkippedStaged()) {
 					continue;
 				}
-				if (!emergency && completed != 0 && budget.remainingStreamingHeadroomNs(System.nanoTime()) <= 0L) {
+				if (!emergency && completed != 0 && System.nanoTime() >= passEndNs
+						&& budget.remainingStreamingHeadroomNs(System.nanoTime()) <= 0L) {
 					// Even a small batch can run out of time between layers.
 					if (!overflow) budget.recordUploadBacklog();
 					break;

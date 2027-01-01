@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.Shadow;
  * {@code transformAxisAligned}) and redundant {@code ScreenRectangle}/{@code ScreenPosition}
  * allocations during GUI element/text bounds computation.
  */
-@Mixin(ScreenRectangle.class)
+@Mixin(value = ScreenRectangle.class, priority = 500)
 abstract class ScreenRectangleFastMixin {
 	@Shadow @Final private int width;
 	@Shadow @Final private int height;

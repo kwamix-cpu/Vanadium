@@ -36,7 +36,7 @@ import org.spongepowered.asm.mixin.Unique;
  * and the {@code mappingRefCount} increment before the initial {@code glMapBufferRange} match
  * the 26.3 bytecode exactly.
  */
-@Mixin(GlBuffer.Direct.class)
+@Mixin(value = GlBuffer.Direct.class, priority = 500)
 abstract class GlDirectBufferFlushMixin extends GlBuffer implements com.vanadium.render.backend.GlWriteLease {
 	@Unique private static final int VANADIUM$MAX_CACHED_VIEWS = MappedViewSlotIndex.MAX_SLOTS;
 

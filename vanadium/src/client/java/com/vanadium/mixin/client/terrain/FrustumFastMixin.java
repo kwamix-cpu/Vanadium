@@ -33,7 +33,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  *       precomputed {@code |a| + |b| + |c|} plane L1 norms.</li>
  * </ul>
  */
-@Mixin(Frustum.class)
+@Mixin(value = Frustum.class, priority = 500)
 abstract class FrustumFastMixin implements FrustumFastCube {
 	@Shadow @Final private FrustumIntersection intersection;
 	@Shadow @Final private Matrix4f matrix;

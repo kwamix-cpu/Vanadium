@@ -4,7 +4,7 @@ import net.minecraft.world.level.levelgen.NoiseChunk;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 
-@Mixin(NoiseChunk.NoiseInterpolator.class)
+@Mixin(value = NoiseChunk.NoiseInterpolator.class, priority = 500)
 abstract class NoiseSliceMixin {
 	/**
 	 * @author Vanadium

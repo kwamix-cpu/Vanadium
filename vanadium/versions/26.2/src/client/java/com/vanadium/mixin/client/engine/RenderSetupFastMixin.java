@@ -26,7 +26,7 @@ import org.spongepowered.asm.mixin.Unique;
  * via pointer checks before returning the cached {@code ImmutableList} with zero allocations
  * (including zero {@code @WrapMethod} {@code Operation} closure allocations).
  */
-@Mixin(RenderSetup.class)
+@Mixin(value = RenderSetup.class, priority = 500)
 abstract class RenderSetupFastMixin {
 	@Shadow @Final Map<String, ?> textures;
 	@Shadow @Final boolean useLightmap;

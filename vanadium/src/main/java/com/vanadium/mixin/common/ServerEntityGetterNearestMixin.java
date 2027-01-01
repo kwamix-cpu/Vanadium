@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.Shadow;
  * including line of sight, and then drops the ones that are farther than the best so far. The distance is
  * compared first here, so the costly test only runs for candidates that could win. The winner is the same.
  */
-@Mixin(ServerEntityGetter.class)
+@Mixin(value = ServerEntityGetter.class, priority = 500)
 interface ServerEntityGetterNearestMixin {
 	@Shadow
 	ServerLevel getLevel();

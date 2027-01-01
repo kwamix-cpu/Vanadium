@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.Overwrite;
  * Computes {@link ColoredRectangleRenderState} bounds directly in primitives and reuses cached
  * immutable {@link ScreenRectangle} instances.
  */
-@Mixin(ColoredRectangleRenderState.class)
+@Mixin(value = ColoredRectangleRenderState.class, priority = 500)
 abstract class ColoredRectangleRenderStateFastMixin {
 	/**
 	 * @author Vanadium

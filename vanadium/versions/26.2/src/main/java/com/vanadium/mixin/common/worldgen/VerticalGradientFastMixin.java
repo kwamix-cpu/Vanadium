@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.Shadow;
  * {@code MarsagliaPolarGaussian} allocations inside 26.2
  * {@code SurfaceRules$VerticalGradientConditionSource$1VerticalGradientCondition#compute}.
  */
-@Mixin(targets = "net.minecraft.world.level.levelgen.SurfaceRules$VerticalGradientConditionSource$1VerticalGradientCondition")
+@Mixin(targets = "net.minecraft.world.level.levelgen.SurfaceRules$VerticalGradientConditionSource$1VerticalGradientCondition", priority = 500)
 abstract class VerticalGradientFastMixin extends SurfaceRules.LazyYCondition {
 	@Shadow @Final int val$trueAtAndBelow;
 	@Shadow @Final int val$falseAtAndAbove;

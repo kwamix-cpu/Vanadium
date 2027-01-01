@@ -23,7 +23,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * only when {@link FeatureRendererMap#put} mutates the table, plus filtered views containing only
  * renderers that actually override {@code beginPrepare} or {@code finishPrepare}.
  */
-@Mixin(FeatureRendererMap.class)
+@Mixin(value = FeatureRendererMap.class, priority = 500)
 abstract class FeatureRendererMapFastMixin implements FeatureRendererMapFastAccess {
 	@Shadow private FeatureRenderer<?>[] renderers;
 

@@ -34,7 +34,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * slot and exposes atomic overflow deferral so {@code uploadTerrainBuffersToGpu()} can pace
  * large chunk-rebuild / chunk-flight GPU upload bursts across frames on both OpenGL and Vulkan.
  */
-@Mixin(UberGpuBuffer.class)
+@Mixin(value = UberGpuBuffer.class, priority = 500)
 public abstract class TerrainUberGpuBufferMixin implements UberGpuBufferSlot, UberGpuBufferBudgetControl {
 	@Shadow @Final private List<Pair<TlsfAllocator, ?>> nodes;
 	@Shadow @Final private Object2ObjectOpenHashMap<Object, Object> stagedAllocations;

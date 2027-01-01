@@ -24,7 +24,7 @@ import org.spongepowered.asm.mixin.injection.At;
  * {@code "Dynamic Transforms UBO"}) to eliminate repeated mid-session GPU buffer reallocations and
  * VMA frees during arena transitions, chunk fades, and dense entity bursts.
  */
-@Mixin(DynamicUniforms.class)
+@Mixin(value = DynamicUniforms.class, priority = 500)
 abstract class DynamicUniformStorageMixin {
 	@Shadow @Final private static Vector4fc WHITE;
 	@Shadow @Final private static Vector3fc NO_OFFSET;

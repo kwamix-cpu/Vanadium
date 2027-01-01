@@ -25,7 +25,7 @@ import org.spongepowered.asm.mixin.Shadow;
  * allocations inside 26.3 {@link EntityRenderer#shouldRender} by computing interpolated bounds in
  * primitive doubles and testing them directly against {@link FrustumFastCube}.
  */
-@Mixin(EntityRenderer.class)
+@Mixin(value = EntityRenderer.class, priority = 500)
 abstract class EntityRendererFrustumFastMixin<T extends Entity> {
 	@Shadow @Final protected EntityRenderDispatcher entityRenderDispatcher;
 

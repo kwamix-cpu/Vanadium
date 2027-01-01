@@ -16,7 +16,7 @@ import org.spongepowered.asm.mixin.Unique;
  * {@code GradientNoise.Gradient} record chases in 26.3 {@link PerlinNoise#sampleAndLerp} and
  * {@link PerlinNoise#addToVolume} with flat L1-resident primitive tables. Bit-exact float parity.
  */
-@Mixin(PerlinNoise.class)
+@Mixin(value = PerlinNoise.class, priority = 500)
 abstract class PerlinNoiseFastMixin extends GradientNoise {
 	@Unique
 	private static final ThreadLocal<VolumeScratch> VANADIUM$SCRATCH = ThreadLocal.withInitial(VolumeScratch::new);

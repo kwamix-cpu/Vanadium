@@ -17,7 +17,7 @@ import org.spongepowered.asm.mixin.Unique;
  * {@link Profiler#use} when vanilla wraps frames/ticks in {@link InactiveProfiler} while neither
  * F3 profiling nor Tracy is active (~1.05 MB/6 s saved).
  */
-@Mixin(Profiler.class)
+@Mixin(value = Profiler.class, priority = 500)
 abstract class ProfilerFastMixin {
 	@Shadow @Final private static AtomicInteger ACTIVE_COUNT;
 	@Shadow private static void startUsing(ProfilerFiller filler) { throw new AssertionError(); }

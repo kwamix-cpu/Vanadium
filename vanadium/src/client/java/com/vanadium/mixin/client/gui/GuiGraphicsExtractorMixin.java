@@ -51,7 +51,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Coerce;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
-@Mixin(GuiGraphicsExtractor.class)
+@Mixin(value = GuiGraphicsExtractor.class, priority = 500)
 abstract class GuiGraphicsExtractorMixin {
 	@Unique private static final GuiFillCache VANADIUM$FILLS = new GuiFillCache();
 	@Unique private static final Matrix3x2f VANADIUM$IDENTITY_POSE = new Matrix3x2f();

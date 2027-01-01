@@ -20,7 +20,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * construction time, specializes the 3-arg {@code getValue}, and accelerates {@link PerlinNoise#wrap}
  * with a fast range bypass for normal world coordinates. 100% bit-exact IEEE-754 parity.
  */
-@Mixin(PerlinNoise.class)
+@Mixin(value = PerlinNoise.class, priority = 500)
 abstract class PerlinNoiseFastMixin {
 	@Shadow @Final private ImprovedNoise[] noiseLevels;
 	@Shadow @Final private DoubleList amplitudes;

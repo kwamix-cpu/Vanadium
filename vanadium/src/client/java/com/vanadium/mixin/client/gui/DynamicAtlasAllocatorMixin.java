@@ -25,7 +25,7 @@ import java.util.Set;
  * while its bit in {@code freeSlots} is clear, and it belongs to the key stamped on it when it was allocated;
  * a slot that was freed and handed to another key fails one of those two checks.
  */
-@Mixin(DynamicAtlasAllocator.class)
+@Mixin(value = DynamicAtlasAllocator.class, priority = 500)
 abstract class DynamicAtlasAllocatorMixin implements GuiSlotLookup {
 	@Shadow @Final private int width;
 	@Shadow @Final private List<DynamicAtlasAllocator.Slot> slots;

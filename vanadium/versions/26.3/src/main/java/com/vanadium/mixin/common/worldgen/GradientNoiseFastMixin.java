@@ -9,7 +9,7 @@ import org.spongepowered.asm.mixin.Overwrite;
  * Replaces {@code GRADIENT[hash & 15]} record lookup and {@code int -> float} conversions in 26.3
  * {@link GradientNoise#gradDot(int, float, float, float)} with L1-resident flat float tables.
  */
-@Mixin(GradientNoise.class)
+@Mixin(value = GradientNoise.class, priority = 500)
 abstract class GradientNoiseFastMixin {
 	/**
 	 * @author Vanadium

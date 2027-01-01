@@ -25,7 +25,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /** Direct {@link EntityType} and {@code WIDE}/{@code SLIM} {@link AvatarRenderer} lookup cache for OpenGL-only versions. */
-@Mixin(EntityRenderDispatcher.class)
+@Mixin(value = EntityRenderDispatcher.class, priority = 500)
 public abstract class EntityRendererCacheMixin {
 	@Shadow private Map<EntityType<?>, EntityRenderer<?, ?>> renderers;
 	@Shadow private Map<PlayerModelType, AvatarRenderer<AbstractClientPlayer>> playerRenderers;

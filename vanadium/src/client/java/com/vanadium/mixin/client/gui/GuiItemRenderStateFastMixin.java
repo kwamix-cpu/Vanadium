@@ -17,7 +17,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
  * Computes {@link GuiItemRenderState} bounds in a single primitive pass without creating or
  * hashing an intermediate {@code ScreenRectangle(x, y, 16, 16)} record on every inventory/HUD slot.
  */
-@Mixin(GuiItemRenderState.class)
+@Mixin(value = GuiItemRenderState.class, priority = 500)
 abstract class GuiItemRenderStateFastMixin {
 	@Unique private static final ScreenRectangle VANADIUM$SLOT_SENTINEL = new ScreenRectangle(0, 0, 0, 0);
 

@@ -9,7 +9,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
 
-@Mixin(ColoredRectangleRenderState.class)
+@Mixin(value = ColoredRectangleRenderState.class, priority = 500)
 abstract class ColoredRectangleRenderStateFastWriteMixin {
 	@Shadow @Final private Matrix3x2fc pose;
 	@Shadow @Final private int x0;

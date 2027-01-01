@@ -38,7 +38,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
  * {@code SectionCopy} and {@code SerializableChunkData} avoid copying {@code SimpleBitStorage}
  * arrays unless a section is subsequently mutated.
  */
-@Mixin(PalettedContainer.class)
+@Mixin(value = PalettedContainer.class, priority = 500)
 abstract class PalettedContainerFastMixin<T> implements LocalChunkTransferAccess.Palette {
 	@Unique
 	private static final ThreadLocal<int[]> VANADIUM$REENCODE_4096 = new ThreadLocal<>();

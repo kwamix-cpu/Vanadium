@@ -4,6 +4,14 @@ package com.vanadium.core.terrain;
 public final class StagingUploadBudget {
 	private StagingUploadBudget() {}
 
+	/**
+	 * The fewest uploads for a frame that has no time to spare. One per frame is plenty at 300 FPS, but at 10 FPS the
+	 * world took half a minute to fill in: the longer a frame takes, the more it uploads, about 250 a second at least.
+	 */
+	public static int slowFrameFloor(double frameMs) {
+		return (int) Math.max(1, Math.min(32, Math.ceil(frameMs / 4)));
+	}
+
 	public static int limit(int base, boolean capped, int offset, long capacity, boolean appendFailed) {
 		if (appendFailed || capacity <= 0) return Integer.MAX_VALUE;
 		// Keep high-watermark drains bounded until an append actually fails

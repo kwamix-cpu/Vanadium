@@ -17,7 +17,7 @@ import org.spongepowered.asm.mixin.Unique;
  * caches the quantized per-tick immutable glint {@code Matrix4f} for the three enchantment glint
  * transforms on the render thread instead of allocating a fresh {@code Matrix4f} on every draw.
  */
-@Mixin(TextureTransform.class)
+@Mixin(value = TextureTransform.class, priority = 500)
 abstract class TextureTransformFastMixin {
 	@Shadow @Final private Supplier<Matrix4f> supplier;
 

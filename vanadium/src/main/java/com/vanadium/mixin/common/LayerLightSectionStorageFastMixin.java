@@ -29,7 +29,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * {@link LayerLightSectionStorage#markNewInconsistencies} (~2.6 MB / 6 s in chunk rebuild bursts)
  * by iterating with primitive {@link LongIterator#nextLong()}.
  */
-@Mixin(LayerLightSectionStorage.class)
+@Mixin(value = LayerLightSectionStorage.class, priority = 500)
 abstract class LayerLightSectionStorageFastMixin<M extends DataLayerStorageMap<M>> {
 	@Shadow @Final protected LightLayer layer;
 	@Shadow @Final protected LightChunkGetter chunkSource;

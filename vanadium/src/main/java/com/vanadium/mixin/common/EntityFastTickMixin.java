@@ -54,7 +54,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
  *       {@link BlockBehaviour#entityInside} method with empty fluid state.</li>
  * </ul>
  */
-@Mixin(Entity.class)
+@Mixin(value = Entity.class, priority = 500)
 abstract class EntityFastTickMixin {
 	@Shadow private Level level;
 	@Shadow public boolean noPhysics;

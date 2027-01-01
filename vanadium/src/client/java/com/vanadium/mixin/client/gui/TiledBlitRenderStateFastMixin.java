@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.Overwrite;
  * Computes {@link TiledBlitRenderState} bounds directly in primitives and reuses cached immutable
  * {@link ScreenRectangle} instances.
  */
-@Mixin(TiledBlitRenderState.class)
+@Mixin(value = TiledBlitRenderState.class, priority = 500)
 abstract class TiledBlitRenderStateFastMixin {
 	/**
 	 * @author Vanadium

@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.Shadow;
  * {@code Predicate} lambda in {@link SimpleGizmoCollector#drainGizmos()} (and returns
  * {@link List#of()} immediately when no gizmos are queued).
  */
-@Mixin(SimpleGizmoCollector.class)
+@Mixin(value = SimpleGizmoCollector.class, priority = 500)
 abstract class SimpleGizmoCollectorFastMixin implements FastGizmoCollector {
     @Shadow @Final private List<SimpleGizmoCollector.GizmoInstance> gizmos;
     @Shadow @Final private List<SimpleGizmoCollector.GizmoInstance> temporaryGizmos;

@@ -25,7 +25,7 @@ import org.spongepowered.asm.mixin.Unique;
  * reusable {@link BlockPos.MutableBlockPos}, and same-block air deduplication while matching
  * 26.3's {@link FluidState#getHeightForCamera} ceiling-source height rule.
  */
-@Mixin(Camera.class)
+@Mixin(value = Camera.class, priority = 500)
 public abstract class CameraFluidFastMixin {
 	@Shadow private boolean initialized;
 	@Shadow private Level level;

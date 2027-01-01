@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.Shadow;
  * {@code DensityFunctions$Ap2.fillArray} (the #1 worker-thread allocator across worldgen) by
  * borrowing depth-indexed ThreadLocal scratch arrays.
  */
-@Mixin(targets = "net.minecraft.world.level.levelgen.DensityFunctions$Ap2")
+@Mixin(targets = "net.minecraft.world.level.levelgen.DensityFunctions$Ap2", priority = 500)
 abstract class DensityFunctionsAp2FastMixin {
 	@Shadow @Final private DensityFunctions.TwoArgumentSimpleFunction.Type type;
 	@Shadow @Final private DensityFunction argument1;

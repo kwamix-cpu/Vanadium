@@ -16,7 +16,7 @@ import java.util.function.UnaryOperator;
  * Eliminates Java {@code Stream} / {@code ReferencePipeline} / {@code Spliterator} allocations
  * (~460 MB across chunk generation) inside {@link CubicSpline.Multipoint#mapCoordinates}.
  */
-@Mixin(CubicSpline.Multipoint.class)
+@Mixin(value = CubicSpline.Multipoint.class, priority = 500)
 abstract class CubicSplineFastMixin<I extends BoundedFloatFunction<?>> {
 	@Shadow @Final private I coordinate;
 	@Shadow @Final private float[] locations;

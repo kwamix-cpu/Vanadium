@@ -26,7 +26,7 @@ import org.spongepowered.asm.mixin.Unique;
  * {@code TranslucencyPointOfView}, and skips redundant sweeps in O(1) once all visible sections
  * have been checked for the current camera block position and terrain topology.
  */
-@Mixin(LevelRenderer.class)
+@Mixin(value = LevelRenderer.class, priority = 500)
 public abstract class LevelRendererTranslucentResortFastMixin {
 	// NOTE: Do NOT reference ChunkSectionLayer in a static field initializer on LevelRenderer!
 	// On MC 26.3, RenderPipelines.<clinit> loads LevelRenderer before SOLID_TERRAIN /

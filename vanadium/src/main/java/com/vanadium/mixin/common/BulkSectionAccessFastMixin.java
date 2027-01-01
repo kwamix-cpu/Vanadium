@@ -20,7 +20,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
  * Eliminates the capturing {@code Long2ObjectFunction} lambda allocated by
  * {@link BulkSectionAccess#getSection(BlockPos)} on every section-cache miss during ore placement.
  */
-@Mixin(BulkSectionAccess.class)
+@Mixin(value = BulkSectionAccess.class, priority = 500)
 abstract class BulkSectionAccessFastMixin {
 	@Shadow @Final private LevelAccessor level;
 	@Shadow @Final private Long2ObjectMap<LevelChunkSection> acquiredSections;

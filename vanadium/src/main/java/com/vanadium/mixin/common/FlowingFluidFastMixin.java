@@ -43,7 +43,7 @@ import org.spongepowered.asm.mixin.injection.At;
  * both MC 26.2 ({@code BlockState.blocksMotion()}) and MC 26.3
  * ({@code BlockTags.BLOCKS_FLUID_FLOW}).
  */
-@Mixin(FlowingFluid.class)
+@Mixin(value = FlowingFluid.class, priority = 500)
 abstract class FlowingFluidFastMixin {
 	@Shadow protected abstract boolean affectsFlow(FluidState state);
 	@Shadow protected abstract boolean isSolidFace(BlockGetter level, BlockPos pos, Direction direction);

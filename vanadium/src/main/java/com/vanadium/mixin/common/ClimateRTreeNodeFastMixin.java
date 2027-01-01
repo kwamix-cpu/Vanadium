@@ -16,7 +16,7 @@ import java.util.List;
  * into 14 inline primitive {@code long} fields for branch-lean, cache-local distance evaluation
  * with zero pointer chasing during multi-noise biome lookups.
  */
-@Mixin(targets = "net.minecraft.world.level.biome.Climate$RTree$Node")
+@Mixin(targets = "net.minecraft.world.level.biome.Climate$RTree$Node", priority = 500)
 abstract class ClimateRTreeNodeFastMixin {
 	@Shadow protected Climate.Parameter[] parameterSpace;
 

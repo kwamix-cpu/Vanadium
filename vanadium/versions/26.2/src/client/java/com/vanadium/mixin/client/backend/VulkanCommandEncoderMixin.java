@@ -94,7 +94,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * records barriers / semaphore polls through one preallocated off-heap scratch block per encoder
  * (no {@code MemoryStack} push or struct setup per call on the render thread).
  */
-@Mixin(VulkanCommandEncoder.class)
+@Mixin(value = VulkanCommandEncoder.class, priority = 500)
 abstract class VulkanCommandEncoderMixin implements VulkanEncoderBridge {
 	@Unique
 	private static final long VANADIUM$STAGE_TRANSFER = KHRSynchronization2.VK_PIPELINE_STAGE_2_TRANSFER_BIT_KHR;

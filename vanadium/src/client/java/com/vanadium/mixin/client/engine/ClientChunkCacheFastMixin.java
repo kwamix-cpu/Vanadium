@@ -26,7 +26,7 @@ import org.spongepowered.asm.mixin.injection.Coerce;
  * view-radius-swap TOCTOU window) on every client chunk lookup by mirroring the active storage
  * reference through {@link ClientChunkStorageFastLookup}.
  */
-@Mixin(ClientChunkCache.class)
+@Mixin(value = ClientChunkCache.class, priority = 500)
 abstract class ClientChunkCacheFastMixin implements ClientChunkCacheFastAccess, FastLightUpdateTarget {
 	@Shadow @Final private LevelChunk emptyChunk;
 	@Shadow volatile ClientChunkCache.Storage storage;

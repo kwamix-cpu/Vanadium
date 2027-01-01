@@ -17,7 +17,7 @@ import org.spongepowered.asm.mixin.Unique;
  * {@code Objects.hash(...)} inside {@link Style#hashCode()} (~1.2–1.7 MB / 6 s in GUI text
  * caches) and caches the hash on this immutable value object with bit-exact vanilla parity.
  */
-@Mixin(Style.class)
+@Mixin(value = Style.class, priority = 500)
 abstract class StyleFastHashMixin {
 	@Shadow @Final @Nullable TextColor color;
 	@Shadow @Final @Nullable Integer shadowColor;
